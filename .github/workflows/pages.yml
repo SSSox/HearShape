@@ -40,7 +40,7 @@ jobs:
           cp SECURITY.md _site/SECURITY.md
           cp THIRD_PARTY_NOTICES.md _site/THIRD_PARTY_NOTICES.md
           cp LICENSE _site/LICENSE.txt
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: _site
       - id: deployment
