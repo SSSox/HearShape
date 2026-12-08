@@ -1,0 +1,23 @@
+{
+  "manifest_version": 3,
+  "name": "HearShape Browser Companion",
+  "version": "0.1.0",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAlu/+YPRFN/7E9Y27iYXhl/8in6TMTukBX9YqkAAdHfF24xlnOK8rc1hnysVcaTCSfeHpjz02X3HNUB0kfmwjDfu7HVwxsdessSzPN/qOQ65vMHJsIqgMKlF15MZ9WEkrRNcN5tFhmD3LV++tTIyHTuxh3xivatZwv9zRLtKvX4d0D1agbq12sMA503NChdFI0VmJPOuGijZ7zGRNW0l3CGVamK4S+UfIlfEhg4DPk5F3v69EUnyzhoiwlM1lyOYki4iPsLi0Otsr1aP7H4tVpgx9OD6V6vOyXKmy4Wk1lWdTaPZy1BCzN+f4HHtutDpRGWRhv+8Mf68XaLYe2pB9FQIDAQAB",
+  "description": "Sends the currently audible browser tab URL and title directly to local HearShape (127.0.0.1:8000) for accurate Audio Origin tracking.",
+  "permissions": [
+    "tabs"
+  ],
+  "host_permissions": [
+    "http://127.0.0.1:8000/*"
+  ],
+  "background": {
+    "service_worker": "background.js",
+    "scripts": ["background.js"]
+  },
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "hearshape-companion@hearshape.local",
+      "strict_min_version": "109.0"
+    }
+  }
+}

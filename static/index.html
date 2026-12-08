@@ -1,0 +1,781 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HearShape — Звуковая сцена и распознавание музыки</title>
+<link rel="icon" type="image/png" href="/static/hearshape-icon.png">
+<style>
+/*__APP_CSS__*/
+</style>
+</head>
+<body>
+<div class="bg-gradient"></div>
+<div class="container">
+  <header>
+    <div class="brand">
+      <img src="/static/hearshape-icon.png" alt="" width="36" height="36">
+      <h1>HearShape</h1>
+      <span class="brand-sub" data-i18n="app.subtitle">Анализ звуковой сцены в реальном времени</span>
+    </div>
+    <div class="header-right">
+      <div class="view-switch" role="tablist" aria-label="Разделы интерфейса" data-i18n-aria="nav.tabs_aria">
+        <button type="button" role="tab" aria-selected="true" aria-controls="detailedWrap" class="view-tab active" id="tabScene">Сцена</button>
+        <button type="button" role="tab" aria-selected="false" aria-controls="orbView" class="view-tab" id="tabOrb">Сфера</button>
+        <button type="button" role="tab" aria-selected="false" aria-controls="overlayView" class="view-tab" id="tabOverlay">Оверлей</button>
+      </div>
+      <div class="status">
+        <div class="status-dot" id="statusDot"></div>
+        <span id="statusText" role="status" data-i18n="status.connecting">Подключение…</span>
+      </div>
+      <div class="header-mode-badges" id="headerModeBadges" hidden>
+        <span class="mode-badge privacy" id="headerPrivacyBadge" hidden data-i18n="badge.privacy" data-i18n-title="badge.privacy_title" title="При обнаружении речи отправка блокируется, URL скрыты. Автоматический фильтр может пропустить речь; полное отключение сетевого поиска — в режиме «Только локально».">Приватность</span>
+        <span class="mode-badge offline" id="headerOfflineBadge" hidden data-i18n="badge.offline" data-i18n-title="badge.offline_title" title="Локальный режим: сетевой поиск и внешние обложки отключены">Только локально</span>
+      </div>
+      <button type="button" class="pause-btn" id="pauseListeningBtn" aria-pressed="false" data-i18n="btn.pause" data-i18n-title="btn.pause_title" title="Остановить захват звука и пополнение буфера (окна и настройки останутся доступны)">Пауза</button>
+      <button type="button" class="gear-btn" id="settingsBtn" data-i18n-title="btn.settings_title" data-i18n-aria="btn.settings" title="Звук, приватность и диагностика" aria-label="Настройки" aria-expanded="false" aria-controls="settingsPanel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
+    </div>
+  </header>
+
+  <nav class="quick-paths-bar" id="quickPathsBar" aria-label="Быстрые сценарии" data-i18n-aria="nav.quick_paths_aria">
+    <button type="button" class="quick-path-btn active" data-quick-view="scene" data-i18n="quick.identify">Узнать, что играет</button>
+    <button type="button" class="quick-path-btn" data-quick-view="orb" data-i18n="quick.visualizer">Открыть визуализатор</button>
+    <button type="button" class="quick-path-btn" data-quick-view="overlay" data-i18n="quick.output">Настроить вывод</button>
+  </nav>
+
+  <div class="settings-panel" id="settingsPanel">
+    <div class="settings-head">
+      <h2 data-i18n="btn.settings">Настройки</h2>
+      <button type="button" class="ctrl-btn" id="settingsBackBtn" data-i18n="btn.back">Назад</button>
+    </div>
+    <div class="settings-tabs" role="tablist" aria-label="Разделы настроек">
+      <button type="button" role="tab" aria-selected="true" aria-controls="settingsAudioPane" class="settings-tab active" id="settingsTabAudio">Звук и приватность</button>
+      <button type="button" role="tab" aria-selected="false" aria-controls="settingsDiagPane" class="settings-tab" id="settingsTabDiag">Диагностика</button>
+    </div>
+
+    <div class="settings-pane" id="settingsAudioPane" role="tabpanel" aria-labelledby="settingsTabAudio">
+      <div class="settings-row">
+        <div>
+          <label for="appLangSelect" data-i18n="settings.lang.label">Язык интерфейса</label>
+          <small data-i18n="settings.lang.hint">Меняет язык основного окна, настроек, редакторов и мастера. Язык подписей OBS задаётся отдельно.</small>
+        </div>
+        <select id="appLangSelect" class="ctrl-select" aria-label="Язык интерфейса">
+          <option value="ru">Русский</option>
+          <option value="en">English</option>
+          <option value="ko">한국어</option>
+          <option value="ja">日本語</option>
+          <option value="zh-Hans">简体中文</option>
+        </select>
+      </div>
+      <div class="settings-row">
+        <div>
+          <label for="uiModeSelect" data-i18n="settings.ui_mode.label">Уровень настроек</label>
+          <small data-i18n="settings.ui_mode.hint">Переключение меняет видимость расширенных параметров и сохраняет все профессиональные настройки.</small>
+        </div>
+        <select id="uiModeSelect" class="ctrl-select" aria-label="Уровень настроек">
+          <option value="standard" data-i18n="settings.ui_mode.standard">Стандартный</option>
+          <option value="pro" data-i18n="settings.ui_mode.pro">Профессиональный</option>
+        </select>
+      </div>
+      <div class="settings-row">
+        <div>
+          <span data-i18n="settings.wizard.label">Мастер настройки</span>
+          <small data-i18n="settings.wizard.hint">Открыть пошаговый мастер первого запуска (язык, источник звука, качество, приватность, провайдеры).</small>
+        </div>
+        <button type="button" class="ctrl-btn" id="openWizardBtn" data-i18n="settings.wizard.btn">Открыть мастер настройки</button>
+      </div>
+      <div class="settings-row" data-pro-only="1">
+        <div>
+          <label for="sceneDetailSelect" data-i18n="settings.scene_detail.label">Детализация звуковой сцены</label>
+          <small data-i18n="settings.scene_detail.hint">Минимальная — только трек · Умная — трек и слои · Подробная — все слои · Эксперт — спектр и метрики</small>
+        </div>
+        <select id="sceneDetailSelect" class="ctrl-select">
+          <option value="minimal" data-i18n="settings.scene_detail.minimal">Минимальная (только главное)</option>
+          <option value="smart" data-i18n="settings.scene_detail.smart">Умная (рекомендуется)</option>
+          <option value="detailed" data-i18n="settings.scene_detail.detailed">Подробная (все звуки и эффекты)</option>
+          <option value="expert" data-i18n="settings.scene_detail.expert">Эксперт (+ BPM, спектр, метрики)</option>
+        </select>
+      </div>
+      <div class="settings-row">
+        <div>
+          <label for="originDetailSelect" data-i18n="settings.origin_detail.label">Детализация источников звука</label>
+          <small data-i18n="settings.origin_detail.hint">Приложение, браузер, домен или полная ссылка (URL)</small>
+        </div>
+        <select id="originDetailSelect" class="ctrl-select">
+          <option value="off" data-i18n="settings.origin_detail.off">Скрыть</option>
+          <option value="app" data-i18n="settings.origin_detail.app">Только приложение</option>
+          <option value="domain" data-i18n="settings.origin_detail.domain">Приложение + домен</option>
+          <option value="full" data-i18n="settings.origin_detail.full">Полностью (приложение + URL + вкладка)</option>
+        </select>
+      </div>
+      <div class="settings-row" data-pro-only="1">
+        <div>
+          <label for="sensitivitySlider" data-i18n="settings.sensitivity.label">Чувствительность обнаружения звуков</label>
+          <small data-i18n="settings.sensitivity.hint">Порог срабатывания для дождя, эмбиента, винила, речи и эффектов</small>
+        </div>
+        <div class="visual-range-wrap">
+          <input type="range" id="sensitivitySlider" class="slider-input" min="20" max="95" step="5" value="65">
+          <input type="number" id="sensitivityNum" class="visual-num-input" min="20" max="95" step="1" value="65" aria-label="Чувствительность (%)">
+          <span class="visual-unit">%</span>
+        </div>
+      </div>
+      <div class="settings-row" data-pro-only="1">
+        <label for="dedupeCheck" data-i18n="settings.dedupe.label">Устранять повторяющиеся события (сглаживание и гистерезис)</label>
+        <input type="checkbox" id="dedupeCheck" class="settings-check" checked>
+      </div>
+      <div class="settings-row" data-pro-only="1">
+        <label for="groupSoundsCheck" data-i18n="settings.group_sounds.label">Группировать связанные звуки (Rain / Raindrops &rarr; Дождь)</label>
+        <input type="checkbox" id="groupSoundsCheck" class="settings-check" checked>
+      </div>
+      <div class="settings-row" data-pro-only="1">
+        <label for="showConfidenceCheck" data-i18n="settings.show_conf.label">Показывать уверенность распознавания (%)</label>
+        <input type="checkbox" id="showConfidenceCheck" class="settings-check">
+      </div>
+      <div class="settings-row" data-pro-only="1">
+        <label for="showEngineTagCheck" data-i18n="settings.show_engine.label">Показывать движок и фильтр восстановления</label>
+        <input type="checkbox" id="showEngineTagCheck" class="settings-check" checked>
+      </div>
+      <div class="settings-row">
+        <div>
+          <label for="privacyModeCheck" data-i18n="settings.privacy.label">Режим приватности (Privacy Mode)</label>
+          <small data-i18n="settings.privacy.hint">Блокирует отправку чистой и смешанной речи в облако (включая ручной поиск и буфер) и скрывает URL/заголовки</small>
+          <span class="cfg-feedback" id="privacyFeedback" role="status" aria-live="polite"></span>
+        </div>
+        <input type="checkbox" id="privacyModeCheck" class="settings-check">
+      </div>
+      <div class="settings-row">
+        <div>
+          <label for="offlineModeCheck" data-i18n="settings.offline.label">Распознавать только локально</label>
+          <small data-i18n="settings.offline.hint">Отключает все облачные запросы (Shazam, AudD, ACRCloud и т.д.) — работают только локальный кэш, библиотека и поиск по мелодии</small>
+          <span class="cfg-feedback" id="offlineFeedback" role="status" aria-live="polite"></span>
+        </div>
+        <input type="checkbox" id="offlineModeCheck" class="settings-check">
+      </div>
+      <div class="settings-row">
+        <div>
+          <label for="onlineCoversCheck" data-i18n="settings.online_covers">Внешние обложки</label>
+          <small data-i18n="settings.online_covers_hint">Загружать обложки альбомов из каталогов (отключается в локальном режиме).</small>
+        </div>
+        <input type="checkbox" id="onlineCoversCheck" class="settings-check" checked>
+      </div>
+      <div class="settings-row">
+        <div>
+          <label for="onlineLyricsCheck" data-i18n="settings.online_lyrics">Онлайн-тексты и LRC</label>
+          <small data-i18n="settings.online_lyrics_hint">Искать тексты песен и синхронизацию во внешних каталогах.</small>
+        </div>
+        <input type="checkbox" id="onlineLyricsCheck" class="settings-check" checked>
+      </div>
+      <div class="settings-row">
+        <div>
+          <label for="onlinePreviewsCheck" data-i18n="settings.online_previews">Сверка со студийными превью</label>
+          <small data-i18n="settings.online_previews_hint">Проверять кандидатов каверов/мелодий по коротким студийным превью.</small>
+        </div>
+        <input type="checkbox" id="onlinePreviewsCheck" class="settings-check" checked>
+      </div>
+      <div class="settings-row">
+        <div>
+          <span data-i18n="settings.models.title">Модели анализа звука</span>
+          <small id="yamnetModelStatusText">Acoustic DSP (встроен) · YAMNet (~15 МБ по желанию)</small>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">
+          <button type="button" class="ctrl-btn" id="yamnetDownloadBtn" data-i18n="settings.models.yamnet_dl">Скачать YAMNet (~15 МБ)</button>
+          <button type="button" class="mini-btn danger-btn" id="yamnetCancelBtn" hidden data-i18n="settings.models.yamnet_cancel">Отменить загрузку</button>
+        </div>
+      </div>
+      <div class="settings-row" id="gpuRow" hidden>
+        <div>
+          <label for="whisperDeviceSelect" data-i18n="settings.gpu.title">Разбор слов в каверах</label>
+          <small id="gpuStatusText"></small>
+          <small id="gpuNote" data-i18n="settings.gpu.note">Скачается библиотека NVIDIA (550 МБ) с pypi.org по лицензии NVIDIA. Займёт 0,8 ГБ на диске и 0,5 ГБ видеопамяти.</small>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">
+          <select id="whisperDeviceSelect" class="ctrl-select" hidden>
+            <option value="auto" data-i18n="settings.gpu.auto">Видеокарта NVIDIA</option>
+            <option value="cpu" data-i18n="settings.gpu.cpu">Процессор</option>
+          </select>
+          <button type="button" class="ctrl-btn" id="gpuDownloadBtn" data-i18n="settings.gpu.dl">Ускорить на видеокарте</button>
+          <button type="button" class="mini-btn danger-btn" id="gpuCancelBtn" hidden data-i18n="settings.gpu.cancel">Отменить загрузку</button>
+        </div>
+      </div>
+      <div class="settings-row settings-row-col" id="localLibrarySettingsRow">
+        <div class="settings-row-head">
+          <div>
+            <label for="libraryDirInput" data-i18n="settings.library.title">Локальная библиотека музыки</label>
+            <small id="libraryStatusText" data-i18n="settings.library.empty">Папка не выбрана — добавьте папку с аудиофайлами для мгновенного офлайн-поиска</small>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap">
+            <button type="button" class="ctrl-btn" id="libraryPickBtn" data-i18n="settings.library.pick">Добавить папку с музыкой</button>
+            <button type="button" class="mini-btn" id="libraryScanBtn" data-i18n="settings.library.rescan">Пересканировать</button>
+          </div>
+        </div>
+        <div class="settings-library-inputs">
+          <input type="text" id="libraryDirInput" class="visual-url" data-i18n-placeholder="settings.library.path_ph" data-i18n-aria="settings.library.title" placeholder="Например: C:\Music" aria-label="Путь к локальной папке с музыкой">
+        </div>
+        <span class="cfg-feedback" id="libraryFeedback" role="status" aria-live="polite"></span>
+      </div>
+      <div class="settings-row">
+        <div>
+          <label for="persistHistoryCheck" data-i18n="settings.persist_history.label">Сохранять историю между запусками</label>
+          <small data-i18n="settings.persist_history.hint">Опциональный локальный архив до 200 треков на диске (по умолчанию хранится только текущий сеанс)</small>
+        </div>
+        <input type="checkbox" id="persistHistoryCheck" class="settings-check">
+      </div>
+      <div class="settings-row">
+        <div>
+          <label for="modeSelect" data-i18n="settings.rec_mode.label">Режим распознавания треков</label>
+          <span class="cfg-feedback" id="modeFeedback" role="status" aria-live="polite"></span>
+        </div>
+        <select id="modeSelect" class="ctrl-select" aria-label="Режим распознавания" data-i18n-aria="settings.rec_mode.label">
+          <option value="auto" data-i18n="settings.rec_mode.auto">Авто (все источники)</option>
+          <option value="audio_only" data-i18n="settings.rec_mode.audio_only">Только аудиоотпечаток</option>
+        </select>
+      </div>
+      <div class="settings-row">
+        <div>
+          <label for="rescueSelect" data-i18n="settings.rescue.label">Автовосстановление эффектов (Slowed / Reverb / Nightcore / Дождь)</label>
+          <span class="cfg-feedback" id="rescueFeedback" role="status" aria-live="polite"></span>
+        </div>
+        <select id="rescueSelect" class="ctrl-select" aria-label="Автовосстановление эффектов" data-i18n-aria="settings.rescue.label">
+          <option value="auto" data-i18n="settings.rescue.auto">Авто (полная автоматизация)</option>
+          <option value="slowed" data-i18n="settings.rescue.slowed">Приоритет: Slowed + Reverb</option>
+          <option value="spedup" data-i18n="settings.rescue.spedup">Приоритет: Speed Up / Nightcore</option>
+          <option value="noisy" data-i18n="settings.rescue.noisy">Приоритет: Дождь / Голоса / Микс</option>
+          <option value="off" data-i18n="settings.rescue.off">Выключено</option>
+        </select>
+      </div>
+      <div class="settings-row settings-row-col" id="settingsTransferCard">
+        <div class="settings-row-head">
+          <div>
+            <span data-i18n="settings.backup_full.title">Резервная копия и перенос настроек</span>
+            <small data-i18n="settings.backup_full.hint">Сохраняет настройки в JSON и восстанавливает их без API-ключей и личных токенов. В Pro можно выбирать отдельные разделы.</small>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap" data-pro-only="1">
+            <button type="button" class="mini-btn" id="settingsSelectAllBtn" data-i18n="settings.backup_full.all">Все</button>
+            <button type="button" class="mini-btn" id="settingsSelectNoneBtn" data-i18n="settings.backup_full.none">Снять</button>
+          </div>
+        </div>
+        <div class="settings-transfer-grid" id="settingsExportParts" data-pro-only="1">
+          <label><input type="checkbox" data-settings-part="visual" checked> <span data-i18n="settings.backup_full.part.visual">Стиль сферы и графика</span></label>
+          <label><input type="checkbox" data-settings-part="effects" checked> <span data-i18n="settings.backup_full.part.effects">Слои эффектов и частиц</span></label>
+          <label><input type="checkbox" data-settings-part="overlay" checked> <span data-i18n="settings.backup_full.part.overlay">Настройки и макет OBS</span></label>
+          <label><input type="checkbox" data-settings-part="themes" checked> <span data-i18n="settings.backup_full.part.themes">Темы OBS</span></label>
+          <label><input type="checkbox" data-settings-part="presets" checked> <span data-i18n="settings.backup_full.part.presets">Пресеты сферы</span></label>
+          <label><input type="checkbox" data-settings-part="widget" checked> <span data-i18n="settings.backup_full.part.widget">Виджет и обои</span></label>
+          <label><input type="checkbox" data-settings-part="app_prefs" checked> <span data-i18n="settings.backup_full.part.app_prefs">Настройки приложения</span></label>
+          <label><input type="checkbox" data-settings-part="collections" checked> <span data-i18n="settings.backup_full.part.collections">Локальные подборки</span></label>
+        </div>
+        <div class="visual-actions">
+          <button type="button" class="ctrl-btn primary" id="exportFullBackupBtn" data-std-only="1" data-i18n="settings.backup_full.export_all">Сохранить резервную копию (JSON)</button>
+          <button type="button" class="ctrl-btn primary" id="exportSettingsBtn" data-pro-only="1" data-i18n="settings.backup_full.export_sel">Экспортировать выбранное (JSON)</button>
+          <button type="button" class="ctrl-btn" id="importSettingsBtn" data-i18n="settings.backup_full.import_btn">Восстановить / Импортировать…</button>
+          <input type="file" id="importSettingsInput" class="hidden-input" accept=".json,application/json">
+        </div>
+        <div class="settings-import-box" id="settingsImportPreview" hidden>
+          <strong id="settingsImportTitle" data-i18n="settings.backup_full.import_title">Выберите разделы для восстановления</strong>
+          <div class="settings-transfer-grid" id="settingsImportParts"></div>
+          <div class="visual-actions" style="margin-top:8px">
+            <button type="button" class="ctrl-btn primary" id="settingsImportApplyBtn" data-i18n="settings.backup_full.import_apply">Применить выбранные разделы</button>
+            <button type="button" class="mini-btn" id="settingsImportCancelBtn" data-i18n="btn.cancel">Отмена</button>
+          </div>
+        </div>
+        <span class="cfg-feedback" id="settingsTransferFeedback" role="status" aria-live="polite"></span>
+      </div>
+      <div class="settings-row">
+        <div>
+          <span data-i18n="settings.cache.label">Память и кэш распознавания</span>
+          <small id="mutedGroupsHint" data-i18n="settings.cache.muted_none">Скрытые звуки: нет</small>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">
+          <button type="button" class="ctrl-btn danger-btn" id="resetMutedBtn" data-i18n="settings.cache.reset_muted">Сбросить скрытые</button>
+          <button type="button" class="ctrl-btn danger-btn" id="clearCacheBtn" data-i18n="settings.cache.clear_cache">Очистить локальный кэш</button>
+        </div>
+      </div>
+      <div class="settings-row">
+        <div>
+          <span data-i18n="settings.server.label">Управление сервером HearShape</span>
+          <small data-i18n="settings.server.hint">Останавливает локальный сервер и закрывает все открытые виджеты</small>
+        </div>
+        <button type="button" class="shutdown-btn danger-btn" id="shutdownButton" data-i18n="settings.server.shutdown">Остановить сервер</button>
+      </div>
+    </div>
+
+    <div class="settings-pane" id="settingsDiagPane" role="tabpanel" aria-labelledby="settingsTabDiag" hidden>
+      <div class="diag-block" id="keysPanel">
+        <div class="settings-title" data-i18n="settings.backup.title">Резервные движки и прокси</div>
+        <div class="keys-hint" data-i18n="settings.backup.hint">Каждый сервис настраивается и отключается отдельно — изменения применяются сразу без перезапуска.</div>
+        <div class="backup-engine-list" id="backupEnginesList"></div>
+        <span class="cfg-feedback" id="keysStatus" role="status" aria-live="polite"></span>
+      </div>
+
+      <div class="diag-block" id="transferBundleCard">
+        <div class="settings-title" data-i18n="transfer.title">Импорт и экспорт тем и материалов</div>
+        <div class="keys-hint" data-i18n="settings.transfer.hint">Экспортируйте тему OBS, стиль сферы или слои эффектов в JSON без ключей и личных данных.</div>
+        <div class="transfer-parts-row">
+          <label><input type="checkbox" id="exportPartTheme" checked> <span data-i18n="transfer.part.theme">Тема OBS и макет</span></label>
+          <label><input type="checkbox" id="exportPartVisual" checked> <span data-i18n="transfer.part.visual">Стиль сферы</span></label>
+          <label><input type="checkbox" id="exportPartEffects" checked> <span data-i18n="transfer.part.effects">Слои эффектов и частиц</span></label>
+        </div>
+        <div class="visual-actions" style="margin-top:8px">
+          <button type="button" class="ctrl-btn" id="exportBundleBtn" data-i18n="transfer.export_btn">Экспорт JSON</button>
+          <button type="button" class="ctrl-btn" id="importBundleBtn" data-i18n="transfer.import_btn">Импорт JSON</button>
+          <input type="file" id="importBundleInput" class="hidden-input" accept=".json,application/json">
+        </div>
+        <div class="import-preview-box" id="importPreviewBox" hidden>
+          <strong data-i18n="transfer.preview_title">Предпросмотр импорта</strong>
+          <div id="importPreviewSummary" class="keys-hint" style="margin:4px 0"></div>
+          <div id="importPreviewScope" class="keys-hint" style="margin:2px 0 8px"></div>
+          <div class="visual-actions">
+            <input type="text" id="importTargetNameInput" class="visual-name" maxlength="48" placeholder="Название темы" data-i18n-placeholder="settings.transfer.theme_name_ph">
+            <button type="button" class="ctrl-btn primary" id="importSaveCopyBtn" data-i18n="transfer.save_copy">Сохранить как копию</button>
+            <button type="button" class="ctrl-btn" id="importApplyNowBtn" hidden data-i18n="transfer.apply_now">Импортировать и применить</button>
+            <button type="button" class="ctrl-btn danger-btn" id="importOverwriteBtn" hidden data-i18n="transfer.overwrite">Заменить существующую тему</button>
+            <button type="button" class="mini-btn" id="importCancelBtn" data-i18n="btn.cancel">Отмена</button>
+          </div>
+        </div>
+        <span class="cfg-feedback" id="transferFeedback" role="status" aria-live="polite"></span>
+      </div>
+
+      <div class="diag-block" id="debugPanel">
+        <div class="section-head">
+          <h2 data-i18n="settings.logs.title">Логи диагностики</h2>
+          <div style="display:flex;gap:6px;flex-wrap:wrap">
+            <a class="mini-btn" id="downloadDiagReportBtn" href="/api/debug/report" download="hearshape-diagnostic-report.json" data-i18n="settings.diag.report_btn">Скачать диагностический отчёт</a>
+            <button type="button" class="mini-btn" id="refreshLogsBtn" data-i18n="settings.logs.refresh">Обновить</button>
+          </div>
+        </div>
+        <div class="debug-path" id="debugPath"></div>
+        <div class="debug-log-box" id="debugLogBox" data-i18n="settings.logs.loading">Загрузка…</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Studio WebGL + GLSL Sphere & Quick Style View -->
+  <div class="orb-view" id="orbView" role="tabpanel" aria-labelledby="tabOrb">
+    <div class="orb-main">
+    <div class="orb-hud">
+      <div class="orb-style-badge" id="orbStyleBadge">
+        <span class="orb-style-dot" id="orbStyleDot"></span>
+        <span id="orbStyleLabel" data-i18n="orb.style.auto">Авто</span>
+      </div>
+      <div class="orb-hud-right">
+        <span class="orb-engine-tag" id="orbWebglTag" hidden>2D Fallback</span>
+        <select id="orbStyleSelect" class="orb-style-select" aria-label="Визуальный стиль сферы" data-i18n-aria="vis.field.style">
+          <option value="auto" data-i18n="orb.style.select_auto">Стиль: Авто</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="orb-stage" id="orbStage" data-i18n-title="orb.stage_title" title="Нажмите для мгновенного распознавания (R)">
+      <canvas class="orb-layer" id="orbGlCanvas" width="760" height="760"></canvas>
+      <canvas class="orb-layer" id="orbOverlayCanvas" width="760" height="760"></canvas>
+      <button type="button" class="orb-hide-btn" id="orbPreviewHideBtn" aria-pressed="false" title="Скрыть или показать предпросмотр сферы в панели (вывод в OBS и виджете продолжит работать)">
+        <svg class="orb-hide-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
+        <span class="orb-hide-label" data-i18n="orb.preview.hide">Скрыть</span>
+      </button>
+      <div class="orb-preview-paused" id="orbPreviewPausedNotice" hidden>
+        <span>Предпросмотр сферы в панели отключён для экономии GPU/CPU. Вывод в OBS и окно виджета продолжают работать.</span>
+        <button type="button" class="ctrl-btn primary" id="resumePanelPreviewBtn">Включить предпросмотр</button>
+      </div>
+      <button type="button" class="ctrl-btn" id="orbFullscreenExit" data-i18n="btn.fullscreen_exit">Выйти из полноэкранного режима</button>
+    </div>
+
+    <div class="orb-quick-bar" id="orbQuickBar" aria-label="Быстрые настройки сферы">
+      <div class="orb-trigger-badge" id="orbTriggerBadge" aria-live="polite">Триггер: Ожидание</div>
+      <div class="orb-quick-knobs">
+        <label class="orb-quick-knob"><span data-i18n="orb.knob.motion">Движение</span><input type="range" id="orbQuickMotion" min="0" max="2" step="0.05" value="1" data-i18n-aria="orb.knob.motion" aria-label="Движение"></label>
+        <label class="orb-quick-knob"><span data-i18n="orb.knob.light">Свет</span><input type="range" id="orbQuickLight" min="0" max="2" step="0.05" value="1" data-i18n-aria="orb.knob.light" aria-label="Свет"></label>
+        <label class="orb-quick-knob"><span data-i18n="orb.knob.particles">Частицы</span><input type="range" id="orbQuickParticles" min="0" max="2" step="0.05" value="1" data-i18n-aria="orb.knob.particles" aria-label="Частицы"></label>
+      </div>
+      <div class="orb-quick-presets" id="orbQuickPresets" aria-label="Быстрые пресеты сферы">
+        <button type="button" class="mini-btn" data-orb-preset="clean" data-i18n="orb.preset.clean">Чистая сфера</button>
+        <button type="button" class="mini-btn" data-orb-preset="atmosphere" data-i18n="orb.preset.atmosphere">Атмосфера</button>
+        <button type="button" class="mini-btn" data-orb-preset="club" data-i18n="orb.preset.club">Клуб</button>
+      </div>
+    </div>
+
+    <div class="orb-title muted" id="orbTitle" data-i18n="orb.waiting_title">Запустите музыку или видео</div>
+    <div class="orb-artist" id="orbArtist"></div>
+    <div class="track-hint" id="orbHint" hidden>
+      <span class="track-hint-label" data-i18n="search.hint.label">Предварительно, звуком не подтверждено</span>
+      <span class="track-hint-name" id="orbHintName" data-no-translate></span>
+    </div>
+    <div class="orb-origin" id="orbOrigin"></div>
+    <div class="orb-pills" id="orbPills"></div>
+    <div class="orb-notice" id="orbNotice"></div>
+    <div class="orb-actions">
+      <button type="button" class="ctrl-btn" id="orbFullscreenBtn">На весь экран</button>
+      <button type="button" class="ctrl-btn primary" id="orbIdentifyBtn">Распознать</button>
+      <button type="button" class="ctrl-btn" id="orbCopyBtn" style="display:none">Копировать</button>
+      <button type="button" class="ctrl-btn" id="orbToSceneBtn">Открыть сцену &rarr;</button>
+    </div>
+    <div class="action-feedback" id="orbActionFeedback" role="status" aria-live="polite" style="margin-top:10px;max-width:520px;width:100%"></div>
+    </div>
+    <div id="orbVisualControls"></div>
+  </div>
+
+  <!-- Dedicated OBS Overlay & Streamer Mode View -->
+  <div class="overlay-view" id="overlayView" role="tabpanel" aria-labelledby="tabOverlay">
+    <div class="overlay-view-head">
+      <h2>Оверлей OBS и режим стримера</h2>
+    </div>
+    <div id="overlayControls"></div>
+  </div>
+
+  <!-- Detailed Controls & Live Audio Scene View -->
+  <div class="detailed-wrap" id="detailedWrap" role="tabpanel" aria-labelledby="tabScene">
+    <div class="scene-main">
+    <div class="empty-catalog-hint" id="emptyCatalogHint" role="region" aria-labelledby="emptyCatalogTitle" hidden>
+      <strong id="emptyCatalogTitle" data-i18n="main.empty.title">Пока нечем узнавать музыку</strong>
+      <p data-i18n="main.empty.desc">Включён режим «Только локально», а вашей музыки в каталоге нет, поэтому названия не появятся. Включите онлайн-распознавание или добавьте папку с музыкой.</p>
+      <div class="visual-actions">
+        <button type="button" class="ctrl-btn primary" id="emptyEnableOnlineBtn" data-i18n="main.empty.enable_online">Включить онлайн-распознавание</button>
+        <button type="button" class="ctrl-btn" id="emptyAddFolderBtn" data-i18n="settings.library.pick">Добавить папку с музыкой</button>
+      </div>
+      <small id="emptyCatalogConsent" data-i18n="main.empty.consent">Если включить онлайн, короткие фрагменты звука будут отправляться в Shazam и подключённые вами сервисы, а названия треков — в каталоги обложек и текстов.</small>
+      <span class="cfg-feedback" id="emptyCatalogFeedback" role="status" aria-live="polite"></span>
+    </div>
+    <div class="toolbar-wrap">
+      <div class="controls-bar">
+        <button type="button" class="ctrl-btn primary" id="identifyBtn" data-i18n-title="btn.identify_title" title="Принудительное распознавание (R)">Распознать</button>
+        <button type="button" class="ctrl-btn" id="retroBtn" data-i18n-title="btn.retro_title" title="Распознать последние 15 секунд из буфера">Последние 15с</button>
+        <button type="button" class="ctrl-btn" id="uploadBtn" data-i18n-title="btn.file_title" title="Распознать локальный аудиофайл">Файл</button>
+        <button type="button" class="ctrl-btn" id="melodySearchBtn" aria-expanded="false" aria-controls="melodyDrawer" data-i18n-title="btn.melody_title" title="Глубокий поиск кавера, инструментала или ремикса (онлайн + локально)">Кавер / Мелодия</button>
+        <input type="file" id="fileInput" class="hidden-input" accept=".wav,audio/wav,audio/x-wav">
+        <input type="file" id="melodyFileInput" class="hidden-input" accept=".wav,audio/wav,audio/x-wav">
+      </div>
+      <div class="audio-source-card" id="audioSourceCard">
+        <div class="audio-source-top">
+          <div class="audio-source-select-wrap">
+            <span class="audio-source-label" data-i18n="audio.source_label">Источник звука</span>
+            <select id="deviceSelect" class="ctrl-select" aria-label="Источник звука" data-i18n-aria="audio.source_label">
+              <option value="default" data-i18n="audio.default_loopback">Системный звук по умолчанию (Loopback)</option>
+            </select>
+            <div class="audio-source-actions">
+              <button type="button" class="mini-btn icon-only" id="refreshDevicesBtn" title="Обновить список устройств" aria-label="Обновить список устройств" data-i18n-title="btn.check" data-i18n-aria="btn.check"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></button>
+              <button type="button" class="mini-btn" id="diagnoseAudioBtn" title="Диагностика системного звука, микрофона и Voicemeeter" data-i18n="btn.diagnose_audio">Проверить звук</button>
+            </div>
+          </div>
+          <div class="audio-signal-box" id="audioSignalBox" aria-live="polite">
+            <div class="audio-signal-meter"><div class="audio-signal-fill" id="audioSignalFill"></div></div>
+            <span class="audio-signal-label" id="audioSignalLabel" data-i18n="audio.no_signal_label">Сигнала нет</span>
+          </div>
+        </div>
+        <div class="active-device-note" id="activeDeviceNote" hidden></div>
+        <div class="audio-diag-hint" id="audioDiagHint" hidden></div>
+        <span class="cfg-feedback" id="deviceFeedback" role="status" aria-live="polite"></span>
+      </div>
+
+      <div class="action-feedback" id="actionFeedback" role="status" aria-live="polite"></div>
+
+      <button type="button" class="health-bar" id="healthToggleBtn" aria-expanded="false" aria-controls="enginesStrip" hidden>
+        <span class="health-left">
+          <span class="health-dot" id="healthDot"></span>
+          <span class="health-summary" id="healthSummary" data-i18n="scene.health_ready">Движки готовы</span>
+        </span>
+        <span class="health-chevron">&#9662;</span>
+      </button>
+      <div class="engines-strip" id="enginesStrip"></div>
+    </div>
+
+    <!-- Separate Lookup Result Card for Buffer ('Последние 15с') and File Uploads -->
+    <div class="lookup-card" id="lookupResultCard" aria-live="polite">
+      <div class="lookup-head">
+        <div class="lookup-badge-wrap">
+          <span class="lookup-badge" id="lookupManualLabel" data-i18n="lookup.manual_label">Результат ручного поиска</span>
+          <span class="lookup-badge" id="lookupBadge">Из буфера</span>
+          <span class="match-tier-badge" id="lookupTierBadge" hidden></span>
+          <span class="lookup-saved-note" id="lookupSavedNote" data-i18n="lookup.live_unchanged">Текущий трек не изменён · Добавлено в историю</span>
+        </div>
+        <button type="button" class="lookup-close" id="lookupCloseBtn" aria-label="Закрыть результат">&times;</button>
+      </div>
+      <div class="lookup-body">
+        <div class="lookup-cover" id="lookupCover">
+          <img id="lookupCoverImg" alt="">
+          <span class="lookup-cover-placeholder" id="lookupCoverPlaceholder"></span>
+        </div>
+        <div class="lookup-info">
+          <div class="lookup-title" id="lookupTitle" data-no-translate></div>
+          <div class="lookup-artist" id="lookupArtist" data-no-translate></div>
+          <div class="lookup-meta" id="lookupMeta"></div>
+          <div class="lookup-actions">
+            <button type="button" class="action-link" id="lookupCopyBtn">Копировать</button>
+            <a class="action-link" id="lookupYtLink" target="_blank" rel="noopener noreferrer">YouTube</a>
+            <a class="action-link" id="lookupSpLink" target="_blank" rel="noopener noreferrer">Spotify</a>
+          </div>
+        </div>
+      </div>
+      <div class="lookup-candidates" id="lookupCandidates" hidden></div>
+    </div>
+
+    <div class="scene-std-bar" id="sceneStdBar" data-std-only="1" aria-label="Быстрые настройки звуковой сцены">
+      <div class="scene-std-group">
+        <span data-i18n="scene.std.mode">Сцена:</span>
+        <div class="scene-std-pills" role="group">
+          <button type="button" class="mini-btn" data-scene-std-detail="minimal" aria-pressed="false" data-i18n="scene.std.track_only">Только трек</button>
+          <button type="button" class="mini-btn" data-scene-std-detail="smart" aria-pressed="true" data-i18n="scene.std.track_and_sounds">Трек и звуки</button>
+        </div>
+      </div>
+      <div class="scene-std-group">
+        <span data-i18n="scene.std.sens">Чувствительность:</span>
+        <div class="scene-std-pills" role="group">
+          <button type="button" class="mini-btn" data-scene-std-sens="40" aria-pressed="false" data-i18n="scene.std.sens_low">Низкая</button>
+          <button type="button" class="mini-btn" data-scene-std-sens="65" aria-pressed="true" data-i18n="scene.std.sens_normal">Обычная</button>
+          <button type="button" class="mini-btn" data-scene-std-sens="85" aria-pressed="false" data-i18n="scene.std.sens_high">Высокая</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="scene-card is-waiting" id="nowPlaying">
+      <img id="sceneGlowImg" class="scene-glow-img" alt="">
+      <div class="scene-inner">
+        <div class="scene-head">
+          <div class="scene-head-left">
+            <span id="sceneWaveIcon"></span>
+            <span data-i18n="scene.title">Звуковая сцена</span>
+          </div>
+          <div class="scene-head-right">
+            <canvas class="mini-viz-canvas" id="miniVizCanvas" width="224" height="40"></canvas>
+            <span class="live-pill" id="livePill" data-i18n="status.waiting">Ожидание</span>
+          </div>
+        </div>
+
+        <div class="scene-group first">
+          <div class="scene-group-label" data-i18n="scene.dominant_label">Основной трек</div>
+          <div class="dominant-row">
+            <div class="cover-box" id="coverArt">
+              <img id="coverImg" alt="">
+              <span class="cover-placeholder" id="coverPlaceholder"></span>
+            </div>
+            <div class="dominant-body">
+              <div class="dom-title-row">
+                <div class="song-title muted" id="songTitle" data-i18n="scene.waiting_song">Запустите музыку или видео для анализа</div>
+                <span class="conf-badge" id="confBadge" style="display:none"></span>
+              </div>
+              <div class="song-artist" id="songArtist"></div>
+              <div class="track-hint" id="songHint" hidden>
+                <span class="track-hint-label" data-i18n="search.hint.label">Предварительно, звуком не подтверждено</span>
+                <span class="track-hint-name" id="songHintName" data-no-translate></span>
+              </div>
+              <div class="song-meta" id="songMeta"></div>
+              <div class="origin-line origin-empty" id="originBadge"></div>
+
+              <!-- Category 1: Intrinsic Track Sound Characteristics -->
+              <div class="cat-block" id="charBlock" style="display:none">
+                <div class="cat-caption" data-i18n="scene.characteristics">Характеристики звучания композиции</div>
+                <div class="mod-chips" id="charChips"></div>
+              </div>
+
+              <!-- Category 2: Confirmed or Suspected External Modifications -->
+              <div class="cat-block" id="extModBlock" style="display:none">
+                <div class="cat-caption">
+                  <span id="extModTitle" data-i18n="scene.modifications">Обнаруженные модификации</span>
+                  <span class="cat-note" id="extModNote"></span>
+                </div>
+                <div class="mod-chips" id="modChips"></div>
+              </div>
+
+              <div class="song-actions" id="songActions">
+                <button type="button" class="action-link" id="copyBtn">Копировать</button>
+                <a class="action-link" id="ytLink" target="_blank" rel="noopener noreferrer">YouTube</a>
+                <a class="action-link" id="spLink" target="_blank" rel="noopener noreferrer">Spotify</a>
+                <button type="button" class="action-link warn" id="forgetTrackBtn" title="Удалить этот трек из локального кэша и пересканировать">Не этот трек?</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Category 3: Accompanying Sound Layers (accessible disclosure for full diagnostics) -->
+        <div class="scene-group" id="accompanyingGroup" style="display:none">
+          <div class="scene-group-label" data-i18n="scene.accompanying">Дополнительные слои</div>
+          <div class="sound-list" id="accompanyingList"></div>
+        </div>
+        <div class="suppressed-layers-bar" id="suppressedLayersBar" hidden></div>
+
+        <div class="scene-group" id="independentGroup" style="display:none">
+          <div class="scene-group-label" data-i18n="scene.independent">Независимые источники</div>
+          <div class="sound-list" id="independentList"></div>
+        </div>
+
+        <div class="scene-group expert-section" id="expertGroup">
+          <div class="scene-group-label" data-i18n="scene.expert_metrics">Технические метрики (Эксперт)</div>
+          <div class="spec-bars" id="specBars"></div>
+          <div class="tech-grid" id="techGrid"></div>
+        </div>
+
+        <div class="notice-text" id="noticeText"></div>
+        <div class="drop-hint" id="dropHint">Перетащите WAV-файл сюда или нажмите R для мгновенного распознавания</div>
+      </div>
+    </div>
+
+    </div>
+    <div class="scene-side">
+      <div class="melody-drawer" id="melodyDrawer" hidden>
+        <div class="melody-row" style="justify-content:space-between">
+          <strong data-i18n="melody.title">Расширенный поиск</strong>
+          <div class="melody-head-controls">
+            <div class="melody-group">
+            <span class="melody-group-label" data-i18n="melody.source">Источник:</span>
+            <div class="melody-subtabs" role="tablist" aria-label="Источник фрагмента">
+              <button type="button" class="melody-subtab active" id="melodyTabBuffer" role="tab" aria-selected="true" data-i18n="melody.tab_buffer">Буфер</button>
+              <button type="button" class="melody-subtab" id="melodyTabFile" role="tab" aria-selected="false" data-i18n="melody.tab_file">Файл</button>
+            </div>
+            </div>
+            <div class="melody-group">
+            <span class="melody-group-label" data-i18n="melody.task">Задача:</span>
+            <div class="melody-subtabs" role="tablist" aria-label="Задача поиска">
+              <button type="button" class="melody-subtab" id="melodyTaskRecording" role="tab" aria-selected="false" data-i18n="melody.task_recording">Найти запись</button>
+              <button type="button" class="melody-subtab active" id="melodyTaskComposition" role="tab" aria-selected="true" data-i18n="melody.task_composition">Найти композицию</button>
+            </div>
+            </div>
+          </div>
+        </div>
+        <div class="melody-pre-hint" id="melodyPreHint" hidden></div>
+        <div class="melody-row">
+          <input type="text" id="melodyHintInput" class="melody-hint-input" maxlength="120" data-i18n-placeholder="melody.hint_ph" placeholder="Подсказка (необязательно): артист, игра, аниме или жанр — ускоряет онлайн-сверку превью">
+          <label><input type="checkbox" id="melodyLocalOnlyCheck"> <span data-i18n="melody.local_only">Только локально</span></label>
+        </div>
+
+        <div class="melody-wave-wrap" id="melodyWaveWrap">
+          <div class="melody-wave-stage">
+            <canvas id="melodyWaveCanvas" class="melody-wave-canvas" width="620" height="64" aria-label="Форма волны и выбор участка"></canvas>
+            <div class="melody-wave-handles" id="melodyWaveHandles">
+              <button type="button" class="melody-wave-handle is-start" id="melodyStartHandle" role="slider" tabindex="0" aria-label="Начало фрагмента (с)" aria-valuemin="0" aria-valuemax="30" aria-valuenow="0" title="Начало фрагмента (стрелки ±0.5 с, Shift ±2 с)"></button>
+              <button type="button" class="melody-wave-handle is-end" id="melodyEndHandle" role="slider" tabindex="0" aria-label="Конец фрагмента (с)" aria-valuemin="0" aria-valuemax="30" aria-valuenow="30" title="Конец фрагмента (стрелки ±0.5 с, Shift ±2 с)"></button>
+            </div>
+          </div>
+          <div class="melody-wave-meta">
+            <span id="melodyWaveRangeLabel" data-i18n="melody.wave_label">Выделен весь фрагмент (перетащите ручки на волне или используйте стрелки)</span>
+            <div class="melody-row" style="gap:6px">
+              <button type="button" class="mini-btn" id="melodySelectAllBtn" data-i18n="melody.select_all">Выбрать весь буфер</button>
+              <button type="button" class="mini-btn" id="melodyRefreshWaveBtn" data-i18n="melody.refresh_wave">Обновить волну</button>
+              <button type="button" class="mini-btn" id="melodyPlaySliceBtn" disabled data-i18n="melody.play_slice">Прослушать выделение</button>
+            </div>
+          </div>
+          <div class="melody-snap-status" id="melodySnapStatus" role="status" aria-live="polite" hidden></div>
+        </div>
+
+        <div class="melody-pane" id="melodyBufPane" role="tabpanel">
+          <div class="melody-scale-note" id="melodyBufferInfo" data-i18n="melody.buf_empty">Буфер: пока нет аудио (нужно минимум 3 с). Отсчёт 0 с — начало накопленного буфера.</div>
+          <div class="melody-row">
+            <label><span data-i18n="melody.from_sec">От (с)</span> <input type="number" id="melodyStartSec" class="melody-num" min="0" max="30" step="0.5" value="0"></label>
+            <label><span data-i18n="melody.to_sec">До (с)</span> <input type="number" id="melodyEndSec" class="melody-num" min="0" max="30" step="0.5" data-i18n-placeholder="melody.to_end_ph" placeholder="до конца"></label>
+            <button type="button" class="ctrl-btn primary" id="melodyRunBufferBtn" data-i18n="melody.run_buffer">Найти по выделению</button>
+            <button type="button" class="ctrl-btn danger-btn" id="melodyCancelBtn" hidden data-i18n="melody.cancel">Отменить поиск</button>
+          </div>
+        </div>
+
+        <div class="melody-pane" id="melodyFilePane" role="tabpanel" hidden>
+          <div class="melody-scale-note" id="melodyFileInfo" data-i18n="melody.file_hint">Выберите аудиофайл — длительность и форма волны определятся автоматически (отсчёт 0 с — начало файла).</div>
+          <div class="melody-row">
+            <button type="button" class="ctrl-btn" id="melodyRunFileBtn" data-i18n="melody.pick_file">Выбрать файл</button>
+            <label><span data-i18n="melody.from_sec">От (с)</span> <input type="number" id="melodyFileStartSec" class="melody-num" min="0" max="600" step="0.5" value="0" disabled></label>
+            <label><span data-i18n="melody.to_sec">До (с)</span> <input type="number" id="melodyFileEndSec" class="melody-num" min="0" max="600" step="0.5" data-i18n-placeholder="melody.to_end_ph" placeholder="до конца" disabled></label>
+            <button type="button" class="ctrl-btn primary" id="melodyAnalyzeFileBtn" disabled data-i18n="melody.run_file">Искать в файле</button>
+            <button type="button" class="ctrl-btn danger-btn" id="melodyFileCancelBtn" hidden data-i18n="melody.cancel">Отменить поиск</button>
+          </div>
+        </div>
+
+        <div class="melody-range-error" id="melodyRangeError" role="alert" hidden></div>
+        <div class="melody-stages" id="melodyStagesBar" hidden></div>
+        <div class="melody-tip-box" id="melodyTipBox" hidden></div>
+        <div class="melody-library-cta" id="melodyLibraryCta" hidden>
+          <span id="melodyLibraryCtaText" data-i18n="settings.library.melody_cta">Локальная библиотека музыки пока пуста — добавьте папку с треками для офлайн-поиска каверов и мелодий.</span>
+          <button type="button" class="mini-btn primary" id="melodyAddLibraryBtn" data-i18n="settings.library.pick">Добавить папку с музыкой</button>
+        </div>
+      </div>
+    <div class="history-section">
+      <div class="section-head">
+        <h2 data-i18n="history.title">История распознаваний</h2>
+        <div class="history-head-right">
+          <span class="history-session-note" id="historySessionNote" hidden>Текущий сеанс</span>
+          <button type="button" class="mini-btn" id="copyHistoryBtn" hidden>Скопировать список</button>
+          <a class="mini-btn" id="exportHistoryCsvBtn" href="/api/history/export.csv" download="hearshape-history.csv" hidden>Скачать CSV</a>
+          <button type="button" class="mini-btn danger-btn" id="clearHistoryBtn" hidden>Очистить текущий сеанс</button>
+          <details class="archive-danger-menu" id="archiveDangerMenu" hidden>
+            <summary class="mini-btn" data-i18n="history.archive_menu">Архив на диске</summary>
+            <div class="archive-danger-body">
+              <button type="button" class="mini-btn danger-btn" id="deleteArchiveBtn" data-i18n="history.delete_archive">Удалить сохранённую историю</button>
+              <div class="archive-confirm-box" id="archiveConfirmBox" hidden>
+                <p id="archiveConfirmText" data-i18n="history.archive_confirm_text">Удалить локальный архив истории (файл history_archive.json) с диска? Текущий сеанс останется нетронутым.</p>
+                <div class="visual-actions">
+                  <button type="button" class="mini-btn danger-btn" id="confirmDeleteArchiveBtn" data-i18n="history.archive_confirm_btn">Подтвердить удаление архива</button>
+                  <button type="button" class="mini-btn" id="cancelDeleteArchiveBtn" data-i18n="btn.cancel">Отмена</button>
+                </div>
+              </div>
+            </div>
+          </details>
+        </div>
+      </div>
+      <div class="history-search-row" id="historySearchRow" hidden>
+        <input type="search" id="historySearch" class="history-search-input" data-i18n-placeholder="history.search_ph" data-i18n-aria="history.search_ph" placeholder="Поиск по треку или исполнителю…" aria-label="Поиск в истории">
+      </div>
+      <div class="history-bulk-bar" id="historyBulkBar" hidden>
+        <label class="history-bulk-check"><input type="checkbox" id="historySelectAllCheck"> <span data-i18n="collections.select_all">Выбрать все</span></label>
+        <button type="button" class="mini-btn" id="bulkAddCollectionBtn" disabled>Добавить выбранные (0)</button>
+      </div>
+      <div class="history-list" id="historyList">
+        <div class="empty-history" data-i18n="history.empty">Пока нет распознанных композиций</div>
+      </div>
+
+      <div class="collections-card" id="collectionsCard">
+        <div class="collections-head">
+          <div class="collections-title-wrap">
+            <strong data-i18n="collections.title">Локальные подборки</strong>
+            <select id="collectionSelect" class="ctrl-select collection-select" data-i18n-aria="collections.title" aria-label="Выбрать локальную подборку"></select>
+          </div>
+          <div class="collections-actions">
+            <button type="button" class="mini-btn" id="newCollectionBtn">+ Новая</button>
+            <button type="button" class="mini-btn" id="renameCollectionBtn" data-i18n="collections.rename">Переименовать</button>
+            <button type="button" class="mini-btn" id="copyCollectionBtn">Скопировать</button>
+            <a class="mini-btn" id="exportCollectionCsvBtn" href="/api/collections/export.csv?name=%D0%98%D0%B7%D0%B1%D1%80%D0%B0%D0%BD%D0%BD%D0%BE%D0%B5" download="hearshape-collection.csv">CSV</a>
+            <button type="button" class="mini-btn danger-btn" id="deleteCollectionBtn">Удалить</button>
+          </div>
+        </div>
+        <div class="collections-list" id="collectionsList">
+          <div class="empty-history" data-i18n="collections.empty_hint">Нажмите «+ В подборку» на любой записи истории, чтобы сохранить трек локально.</div>
+        </div>
+      </div>
+    </div>
+
+    </div>
+    <div class="footer-actions">
+      <button type="button" class="ctrl-btn" id="toggleHealthBtn">Состояние движков</button>
+      <button type="button" class="ctrl-btn" id="openDiagBtn">Диагностика и логи</button>
+      <a class="ctrl-btn support-link" id="supportLink" href="https://ko-fi.com/sssox" target="_blank" rel="noopener noreferrer">Поддержать автора</a>
+    </div>
+  </div>
+</div>
+<div id="copyFallbackBar" class="copy-fallback-bar" role="status" hidden>
+  <span class="copy-fallback-label" data-i18n="copy.fallback_label">Буфер обмена недоступен — текст выделен, нажмите Ctrl+C:</span>
+  <input type="text" id="copyFallbackInput" class="copy-fallback-input" readonly aria-label="Текст для копирования">
+  <button type="button" class="ctrl-btn" id="copyFallbackClose">Закрыть</button>
+</div>
+<script src="/static/i18n.js"></script>
+<script src="/static/i18n-phrases.js"></script>
+<script src="/static/wizard.js"></script>
+<script src="/static/visual-presets.js"></script>
+<script src="/static/visual-audio.js"></script>
+<script src="/static/visual-morphology.js"></script>
+<script src="/static/visual-color.js"></script>
+<script src="/static/visual-director.js"></script>
+<script src="/static/visual-motion.js"></script>
+<script src="/static/orb-shaders.js"></script>
+<script src="/static/orb-lighting.js"></script>
+<script src="/static/orb-particles.js"></script>
+<script src="/static/orb-milkdrop.js"></script>
+<script src="/static/materials/optics.js"></script>
+<script src="/static/materials/fields.js"></script>
+<script src="/static/materials/organic.js"></script>
+<script src="/static/orb-gl.js"></script>
+<script src="/static/orb-canvas.js"></script>
+<script src="/static/orb-fallback.js"></script>
+<script src="/static/visualizer.js"></script>
+<script src="/static/overlay-layout.js"></script>
+<script src="/static/overlay-titles.js"></script>
+<script src="/static/visual-effect-lab.js"></script>
+<script src="/static/visual-controls.js"></script>
+<script>
+/*__APP_JS__*/
+</script>
+</body>
+</html>

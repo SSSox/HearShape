@@ -1,0 +1,19 @@
+[workspace]
+
+[package]
+name = "hearshape-launcher"
+version = "0.1.0"
+edition = "2021"
+description = "Native Windows launcher executable for HearShape"
+license = "MIT"
+
+[[bin]]
+name = "HearShape"
+path = "src/main.rs"
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

@@ -1,0 +1,13 @@
+[package]
+name = "hearshape_ffi"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Thin C-ABI cdylib bridge exposing hearshape_core to Python ctypes"
+
+[lib]
+name = "hearshape_native"
+crate-type = ["cdylib"]
+
+[dependencies]
+hearshape_core = { path = "../hearshape_core" }

@@ -1,0 +1,47 @@
+name: Deploy GitHub Pages
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "docs/**"
+      - "README.md"
+      - "PRIVACY.md"
+      - "SECURITY.md"
+      - "THIRD_PARTY_NOTICES.md"
+      - "LICENSE"
+      - ".github/workflows/pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/configure-pages@v5
+      - name: Assemble GitHub Pages site from docs/ and canonical root legal/readme files
+        run: |
+          mkdir -p _site
+          cp -r docs/. _site/
+          cp README.md _site/README.md
+          cp PRIVACY.md _site/PRIVACY.md
+          cp SECURITY.md _site/SECURITY.md
+          cp THIRD_PARTY_NOTICES.md _site/THIRD_PARTY_NOTICES.md
+          cp LICENSE _site/LICENSE.txt
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deployment
+        uses: actions/deploy-pages@v4

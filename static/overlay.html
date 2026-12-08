@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>HearShape Overlay</title>
+  <link rel="stylesheet" href="/static/overlay.css">
+  <script src="/static/i18n.js" defer></script>
+  <script src="/static/i18n-phrases.js" defer></script>
+  <script src="/static/visual-presets.js" defer></script>
+<script src="/static/visual-audio.js" defer></script>
+<script src="/static/visual-morphology.js" defer></script>
+<script src="/static/visual-color.js" defer></script>
+<script src="/static/visual-director.js" defer></script>
+<script src="/static/visual-motion.js" defer></script>
+<script src="/static/orb-shaders.js" defer></script>
+<script src="/static/orb-lighting.js" defer></script>
+<script src="/static/orb-particles.js" defer></script>
+<script src="/static/orb-milkdrop.js" defer></script>
+<script src="/static/materials/optics.js" defer></script>
+<script src="/static/materials/fields.js" defer></script>
+<script src="/static/materials/organic.js" defer></script>
+<script src="/static/orb-gl.js" defer></script>
+<script src="/static/orb-canvas.js" defer></script>
+<script src="/static/orb-fallback.js" defer></script>
+<script src="/static/visualizer.js" defer></script>
+<script src="/static/overlay-layout.js" defer></script>
+<script src="/static/overlay-titles.js" defer></script>
+  <script src="/static/overlay.js" defer></script>
+</head>
+<body>
+  <div id="window-toolbar" hidden>
+    <button type="button" id="widget-pin" title="Поверх окон" aria-label="Закрепить поверх окон" aria-pressed="false"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg></button>
+    <button type="button" id="widget-variant" title="Переключить: только сфера / с треком" aria-label="Вид виджета"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></button>
+    <button type="button" id="widget-edit" title="Редактор размещения (E)" aria-label="Редактор размещения" aria-pressed="false"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button>
+    <button type="button" id="window-close" title="Закрыть окно" aria-label="Закрыть окно">&times;</button>
+  </div>
+  <div id="widget-menu" role="menu" hidden>
+    <button type="button" role="menuitem" data-cmd="toggle_pin">Закрепить поверх окон</button>
+    <button type="button" role="menuitem" data-cmd="toggle_variant">Показать трек</button>
+    <button type="button" role="menuitem" data-cmd="toggle_edit">Редактор размещения</button>
+    <button type="button" role="menuitem" data-cmd="toggle_background">Фон: Прозрачный</button>
+    <button type="button" role="menuitem" data-cmd="toggle_border">Контур-рамка: Выкл</button>
+    <button type="button" role="menuitem" data-cmd="toggle_track_card">Подложка трека: Выкл</button>
+    <button type="button" role="menuitem" data-cmd="click_through">Пропускать клики</button>
+    <button type="button" role="menuitem" data-cmd="reset_position">Вернуть в угол</button>
+    <button type="button" role="menuitem" data-cmd="close" class="danger">Закрыть</button>
+  </div>
+  <div id="layout-editor-overlay" hidden aria-hidden="true">
+    <div class="editor-grid"></div>
+    <div class="editor-guides">
+      <div class="guide-line guide-vx guide-center"></div>
+      <div class="guide-line guide-hy guide-center"></div>
+      <div class="guide-line guide-vx guide-third-1"></div>
+      <div class="guide-line guide-vx guide-third-2"></div>
+      <div class="guide-line guide-hy guide-third-1"></div>
+      <div class="guide-line guide-hy guide-third-2"></div>
+    </div>
+    <div class="editor-safe-frame"></div>
+    <div class="snap-line snap-line-x" hidden></div>
+    <div class="snap-line snap-line-y" hidden></div>
+    <div class="editor-coords" hidden></div>
+  </div>
+  <div id="editor-bar" hidden role="toolbar" aria-label="Редактор размещения" data-collapsed="true">
+    <div class="editor-bar-head">
+      <span class="editor-drag-grip" data-editor-drag title="Перетащить панель">&#8942;&#8942;</span>
+      <span class="editor-sel-tag" data-editor-selected>Сфера</span>
+      <button type="button" data-editor-collapse aria-expanded="false" title="Открыть / свернуть инструменты">Инструменты</button>
+      <button type="button" data-editor-action="done" class="primary" title="Выйти из редактора (Esc)">Готово</button>
+    </div>
+    <div class="editor-bar-body" hidden>
+      <div class="editor-tabs" role="tablist">
+        <button type="button" role="tab" data-editor-tab="item" aria-selected="true">Элемент</button>
+        <button type="button" role="tab" data-editor-tab="text" aria-selected="false">Текст</button>
+        <button type="button" role="tab" data-editor-tab="widget" aria-selected="false" hidden>Виджет</button>
+        <button type="button" role="tab" data-editor-tab="grid" aria-selected="false">Сетка</button>
+      </div>
+      <div class="editor-pane" data-editor-pane="item">
+        <div class="editor-row editor-pick-row">
+          <button type="button" data-editor-pick="orb" aria-pressed="true">Сфера</button>
+          <button type="button" data-editor-pick="track" aria-pressed="false">Трек</button>
+          <button type="button" data-editor-pick="lyrics" aria-pressed="false" hidden>Текст</button>
+          <button type="button" data-editor-pick="brand" aria-pressed="false" hidden>Подпись</button>
+          <button type="button" data-editor-pick="message" aria-pressed="false" hidden>Сообщение</button>
+        </div>
+        <div class="editor-row">
+          <button type="button" data-editor-action="undo" title="Отменить действие (Ctrl+Z)" disabled>&#8630;</button>
+          <button type="button" data-editor-action="redo" title="Повторить (Ctrl+Y)" disabled>&#8631;</button>
+          <button type="button" data-editor-action="toggle-lock" aria-pressed="false" title="Заблокировать / разблокировать элемент">Замок</button>
+          <button type="button" data-editor-align-item="left" title="Выровнять по левому краю">&#8676;</button>
+          <button type="button" data-editor-align-item="center-x" title="Центрировать по горизонтали">&#8596;</button>
+          <button type="button" data-editor-align-item="right" title="Выровнять по правому краю">&#8677;</button>
+          <button type="button" data-editor-align-item="top" title="Выровнять по верхнему краю">&#8593;</button>
+          <button type="button" data-editor-align-item="center-y" title="Центрировать по вертикали">&#8597;</button>
+          <button type="button" data-editor-align-item="bottom" title="Выровнять по нижнему краю">&#8595;</button>
+        </div>
+        <div class="editor-grid-nums">
+          <label class="editor-num-field" title="Смещение по X (%)"><span>X</span><input type="number" data-editor-num="x" min="-100" max="100" step="0.5"><em>%</em></label>
+          <label class="editor-num-field" title="Смещение по Y (%)"><span>Y</span><input type="number" data-editor-num="y" min="-100" max="100" step="0.5"><em>%</em></label>
+          <label class="editor-num-field" data-editor-box-field title="Ширина блока (% от окна, 0 = авто)"><span>Ширина</span><input type="number" data-editor-num="w" min="0" max="100" step="1" placeholder="Авто"><em>%</em></label>
+          <label class="editor-num-field" data-editor-box-field title="Высота блока (% от окна, 0 = авто)"><span>Высота</span><input type="number" data-editor-num="h" min="0" max="100" step="1" placeholder="Авто"><em>%</em></label>
+          <label class="editor-num-field" title="Масштаб элемента (%)"><span>Масштаб</span><input type="number" data-editor-num="scale" min="20" max="500" step="5"><em>%</em></label>
+          <label class="editor-num-field" title="Расстояние между элементами"><span>Отступ</span><input type="number" data-editor-num="gap" min="0" max="7" step="0.2"></label>
+          <label class="editor-num-field" data-editor-safe-wrap title="Безопасная зона (%)"><span>Зона</span><input type="number" data-editor-num="safe" min="0" max="18" step="0.5"><em>%</em></label>
+        </div>
+        <div class="editor-row">
+          <button type="button" data-editor-action="auto-box" data-editor-box-field title="Вернуть авторазмер ширины и высоты">Авто Ш&times;В</button>
+          <button type="button" data-editor-action="reset-item" class="danger" title="Сбросить выбранный элемент">Сброс элемента</button>
+          <button type="button" data-editor-action="reset" class="danger" title="Сбросить все смещения и размеры">Сбросить всё</button>
+        </div>
+      </div>
+      <div class="editor-pane" data-editor-pane="text" hidden>
+        <div class="editor-grid-nums">
+          <label class="editor-num-field" title="Общий размер текста (%)"><span>Размер</span><input type="number" data-editor-num="textScale" min="40" max="400" step="5"><em>%</em></label>
+          <label class="editor-num-field" title="Размер названия песни (%)"><span>Загол.</span><input type="number" data-editor-num="titleScale" min="40" max="400" step="5"><em>%</em></label>
+          <label class="editor-num-field" title="Размер исполнителя (%)"><span>Исполн.</span><input type="number" data-editor-num="artistScale" min="40" max="400" step="5"><em>%</em></label>
+          <label class="editor-num-field" title="Межстрочный интервал"><span>Строки</span><input type="number" data-editor-num="lineHeight" min="0.85" max="2.2" step="0.05"></label>
+          <label class="editor-num-field" title="Межбуквенный интервал (em)"><span>Трекинг</span><input type="number" data-editor-num="letterSpacing" min="-0.12" max="0.35" step="0.01"></label>
+          <label class="editor-num-field" title="Внутренний отступ текстового блока (px)"><span>Поля</span><input type="number" data-editor-num="textPadding" min="0" max="32" step="1"><em>px</em></label>
+        </div>
+        <div class="editor-row">
+          <span class="editor-mini-label">Выравн.:</span>
+          <button type="button" data-editor-align="auto" aria-pressed="true" title="Автовыравнивание">Авто</button>
+          <button type="button" data-editor-align="left" aria-pressed="false" title="По левому краю">&#8676;</button>
+          <button type="button" data-editor-align="center" aria-pressed="false" title="По центру">&#8596;</button>
+          <button type="button" data-editor-align="right" aria-pressed="false" title="По правому краю">&#8677;</button>
+          <span class="editor-mini-label">Верт.:</span>
+          <button type="button" data-editor-valign="start" aria-pressed="false" title="Сверху">&#8593;</button>
+          <button type="button" data-editor-valign="center" aria-pressed="true" title="По центру">&#8597;</button>
+          <button type="button" data-editor-valign="end" aria-pressed="false" title="Снизу">&#8595;</button>
+        </div>
+        <div class="editor-grid-selects">
+          <label class="editor-sel-field"><span>Длинное название</span>
+            <select data-editor-text-select="textWrap">
+              <option value="nowrap">Обрезать</option>
+              <option value="wrap">Переносить</option>
+              <option value="marquee">Прокручивать</option>
+            </select>
+          </label>
+          <label class="editor-sel-field"><span>Макс. строк</span>
+            <select data-editor-text-select="textMaxLines">
+              <option value="0">Без лимита</option>
+              <option value="1">1 строка</option>
+              <option value="2">2 строки</option>
+              <option value="3">3 строки</option>
+              <option value="4">4 строки</option>
+            </select>
+          </label>
+          <label class="editor-sel-field"><span>Компоновка</span>
+            <select data-editor-text-select="trackLayout">
+              <option value="row">Обложка слева</option>
+              <option value="row-reverse">Обложка справа</option>
+              <option value="column">Обложка сверху</option>
+              <option value="column-reverse">Обложка снизу</option>
+            </select>
+          </label>
+          <label class="editor-sel-field"><span>Шрифт</span>
+            <select data-editor-text-select="font">
+              <option value="system">Системный</option>
+              <option value="display">Display</option>
+              <option value="geometric">Geometric</option>
+              <option value="condensed">Condensed</option>
+              <option value="editorial">Editorial</option>
+              <option value="serif">Serif</option>
+              <option value="mono">Mono</option>
+            </select>
+          </label>
+          <label class="editor-sel-field"><span>Жирность</span>
+            <select data-editor-text-select="fontWeight">
+              <option value="400">Обычный (400)</option>
+              <option value="500">Средний (500)</option>
+              <option value="600">Полужирный (600)</option>
+              <option value="700" selected>Жирный (700)</option>
+              <option value="800">Сверхжирный (800)</option>
+            </select>
+          </label>
+          <label class="editor-sel-field"><span>Регистр</span>
+            <select data-editor-text-select="textTransform">
+              <option value="none">Как есть</option>
+              <option value="uppercase">ЗАГЛАВНЫЕ</option>
+              <option value="capitalize">С Заглавной</option>
+            </select>
+          </label>
+        </div>
+        <div class="editor-row">
+          <label class="editor-color-field" title="Цвет текста"><span>Цвет</span><input type="color" data-editor-color="text"></label>
+          <label class="editor-color-field" title="Цвет исполнителя / акцента"><span>Акцент</span><input type="color" data-editor-color="accent"></label>
+          <button type="button" data-editor-text-toggle="textShadow" aria-pressed="true">Тень</button>
+          <button type="button" data-editor-text-toggle="gradientText" aria-pressed="false">Градиент</button>
+          <button type="button" data-editor-text-toggle="showCover" aria-pressed="false">Обложка</button>
+          <button type="button" data-editor-text-toggle="showArtist" aria-pressed="true">Исполн.</button>
+        </div>
+      </div>
+      <div class="editor-pane" data-editor-pane="widget" hidden>
+        <div class="editor-grid-selects">
+          <label class="editor-sel-field"><span>Фон виджета</span>
+            <select data-widget-style="background">
+              <option value="transparent">Прозрачный</option>
+              <option value="glass">Тёмное стекло</option>
+              <option value="custom">Свой цвет</option>
+            </select>
+          </label>
+          <label class="editor-sel-field"><span>Вид</span>
+            <select data-widget-style="variant">
+              <option value="orb">Только сфера</option>
+              <option value="track">Сфера с треком</option>
+            </select>
+          </label>
+        </div>
+        <div class="editor-row">
+          <label class="editor-color-field" title="Свой цвет фона виджета"><span>Свой цвет</span><input type="color" data-widget-style="bgColor" value="#0b0e1a"></label>
+          <button type="button" data-widget-toggle="trackCardBg" aria-pressed="false" title="Подложка за текстом песни">Подложка</button>
+          <button type="button" data-widget-toggle="showBorder" aria-pressed="false" title="Тонкая рамка окна">Рамка</button>
+        </div>
+        <div class="editor-grid-nums">
+          <label class="editor-num-field" title="Непрозрачность фона и подложки (%)"><span>Фон</span><input type="number" data-widget-num="bgOpacity" min="0" max="100" step="5" value="72"><em>%</em></label>
+          <label class="editor-num-field" title="Общая прозрачность виджета (%)"><span>Прозр.</span><input type="number" data-widget-num="opacity" min="15" max="100" step="5" value="100"><em>%</em></label>
+        </div>
+      </div>
+      <div class="editor-pane" data-editor-pane="grid" hidden>
+        <div class="editor-row">
+          <button type="button" data-editor-toggle="editorGrid" aria-pressed="true" title="Показать / скрыть сетку">Сетка</button>
+          <select data-editor-step aria-label="Шаг сетки" title="Шаг сетки">
+            <option value="2">2%</option>
+            <option value="5" selected>5%</option>
+            <option value="10">10%</option>
+            <option value="15">15%</option>
+            <option value="20">20%</option>
+          </select>
+          <button type="button" data-editor-toggle="editorGuides" aria-pressed="true" title="Центральные оси и трети">Оси</button>
+          <button type="button" data-editor-toggle="editorSafeGuide" aria-pressed="true" title="Рамка безопасной зоны">Рамка</button>
+          <button type="button" data-editor-toggle="editorSnap" aria-pressed="true" title="Прилипание к сетке и осям">Прилипание</button>
+          <button type="button" data-editor-toggle="editorLabels" aria-pressed="true" title="Подписи элементов и координаты">Подписи</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div id="widget-resize-handles" hidden aria-hidden="true">
+    <div class="resize-edge edge-n" data-resize-edge="n"></div>
+    <div class="resize-edge edge-s" data-resize-edge="s"></div>
+    <div class="resize-edge edge-w" data-resize-edge="w"></div>
+    <div class="resize-edge edge-e" data-resize-edge="e"></div>
+    <div class="resize-edge edge-nw" data-resize-edge="nw"></div>
+    <div class="resize-edge edge-ne" data-resize-edge="ne"></div>
+    <div class="resize-edge edge-sw" data-resize-edge="sw"></div>
+    <div class="resize-edge edge-se" data-resize-edge="se" title="Потяните, чтобы изменить размер"></div>
+  </div>
+  <div id="theme-missing-banner" hidden role="status"></div>
+  <main id="composition" data-mode="now" data-hidden="true">
+    <div id="orb" data-item="orb" aria-hidden="true"><canvas id="gl"></canvas><canvas id="effects"></canvas></div>
+    <p id="brand" data-item="brand" data-no-translate hidden></p>
+    <p id="message" data-item="message" hidden></p>
+    <div id="track" data-item="track" aria-live="polite"></div>
+    <p id="lyrics" data-item="lyrics" data-no-translate hidden></p>
+  </main>
+  <aside id="standalone-edit-hint" data-no-translate hidden>
+    <strong data-i18n="overlay.standalone.title">Пока здесь нечего расставлять</strong>
+    <p data-i18n="overlay.standalone.desc">Элементы появятся, когда заиграет музыка. Редактор с тестовым предпросмотром открывается из главного окна HearShape, вкладка «Оверлей».</p>
+    <a href="/" data-i18n="overlay.standalone.link">Открыть главное окно</a>
+  </aside>
+</body>
+</html>

@@ -1,0 +1,19 @@
+[workspace]
+
+[package]
+name = "hearshape-setup"
+version = "0.1.0"
+edition = "2021"
+description = "Self-contained Windows 10/11 installer for HearShape"
+license = "MIT"
+
+[[bin]]
+name = "HearShape-Setup"
+path = "src/main.rs"
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

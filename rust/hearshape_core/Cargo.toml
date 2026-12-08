@@ -1,0 +1,8 @@
+[package]
+name = "hearshape_core"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Safe Rust DSP, melody alignment, HPSS, fingerprinting, and audio visualization kernels for HearShape"
+
+[dependencies]

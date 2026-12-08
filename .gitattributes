@@ -1,0 +1,6 @@
+# Exclude developer tests, synthetic benchmark, and repository metadata from end-user `git archive` release ZIPs
+/tests export-ignore
+/benchmark.py export-ignore
+/.github export-ignore
+/.gitignore export-ignore
+/.gitattributes export-ignore

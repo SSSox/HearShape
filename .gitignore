@@ -1,0 +1,68 @@
+# Python and test output
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+test-results/
+playwright-report/
+
+# Scratch files
+*.bak
+*.tmp
+
+# HearShape data, settings and diagnostics
+library/
+logs/
+*.log
+.hearshape_cache/
+.songsnap_cache/
+models/
+history_archive.json
+history_prefs.json
+app_prefs.json
+visualizer.json
+widget_state.json
+collections.json
+hearshape-diagnostic-report*.json
+hearshape-settings*.json
+hearshape-theme*.json
+hearshape-history*.csv
+hearshape-collection*.csv
+*.wav
+*.mp3
+*.flac
+*.m4a
+*.aac
+*.wma
+*.ogg
+*.opus
+
+# Local configuration and signing files
+*.env
+.env.*
+!.env.example
+*.pfx
+*.p12
+*.cer
+*.key
+*.pem
+
+# Build and release output
+dist/
+/build/
+/artifacts/
+target/
+/native/*.dll
+*.exe
+*.pdb
+*.exp
+*.lib
+/HearShape-*.zip
+/HearShape*.sha256
+
+# OS metadata
+.DS_Store
+Thumbs.db
