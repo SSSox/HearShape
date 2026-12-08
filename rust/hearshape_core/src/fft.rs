@@ -77,8 +77,7 @@ impl FftPlan {
         debug_assert_eq!(im.len(), n);
 
         // Bit-reversal permutation
-        for i in 0..n {
-            let j = self.bit_rev[i];
+        for (i, &j) in self.bit_rev.iter().enumerate().take(n) {
             if i < j {
                 re.swap(i, j);
                 im.swap(i, j);
