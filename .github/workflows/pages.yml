@@ -30,7 +30,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/configure-pages@v5
+      - uses: actions/configure-pages@v6
       - name: Assemble GitHub Pages site from docs/ and canonical root legal/readme files
         run: |
           mkdir -p _site
@@ -40,8 +40,8 @@ jobs:
           cp SECURITY.md _site/SECURITY.md
           cp THIRD_PARTY_NOTICES.md _site/THIRD_PARTY_NOTICES.md
           cp LICENSE _site/LICENSE.txt
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: _site
       - id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
