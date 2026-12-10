@@ -12,6 +12,7 @@ import subprocess
 import threading
 import time
 import wave
+import zlib
 
 import numpy as np
 
@@ -622,7 +623,7 @@ class LocalCatalog:
                     if len(c_arr) >= 10:
                         self._melody_chroma[tid] = c_arr
                 self.learned_count += 1
-        except (OSError, ValueError, TypeError, KeyError, EOFError):
+        except (OSError, ValueError, TypeError, KeyError, EOFError, zlib.error):
             pass
 
     def remove_track(self, title: str, artist: str) -> bool:
