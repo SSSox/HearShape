@@ -27,6 +27,16 @@
 
   // A source with ?theme=X edits that theme, not the layout shared by the other sources.
   let themeSave=Promise.resolve();
+  // E (or the same key in the Russian layout) toggles the layout editor on every surface.
+  function inField(event){return Boolean(event.target?.closest?.('input, select, textarea'));}
+  function isEditHotkey(event){
+    if(event.ctrlKey||event.altKey||event.metaKey||inField(event))return false;
+    return ['e','E','у','У'].includes(event.key);
+  }
+  function toggleEditOnKey(event){
+    if(isEditHotkey(event))layout.setEditable(!layout.editable);
+    else if(event.key==='Escape' && layout.editable && !inField(event))layout.setEditable(false);
+  }
   function saveThemeLayout(updates){
     themeSave=themeSave.then(async()=>{
       const config=await (await fetch('/api/visual',{cache:'no-store'})).json();
@@ -475,10 +485,11 @@
     }
     addEventListener('keydown',event=>{
       if(event.key==='Escape'){
+        if(inField(event)){event.target.blur();return;}
         if(menu && !menu.hidden){menu.hidden=true;return;}
         if(layout.editable){layout.setEditable(false);return;}
         command('close');
-      }else if(!event.target?.closest?.('input, select, textarea') && (event.key==='e'||event.key==='E'||event.key==='у'||event.key==='У') && !event.ctrlKey && !event.altKey){
+      }else if(isEditHotkey(event)){
         layout.setEditable(!layout.editable);
       }
     });
@@ -491,15 +502,9 @@
       const list=settings?.visual.favorites?.length?settings.visual.favorites:visualizer.getPresetList().map(item=>item.id);
       if(list.length)visualizer.setManualStyle(list[++index%list.length]);
     });
-    addEventListener('keydown',event=>{
-      if(!event.target?.closest?.('input, select, textarea') && (event.key==='e'||event.key==='E') && !event.ctrlKey && !event.altKey)layout.setEditable(!layout.editable);
-      else if(event.key==='Escape' && layout.editable)layout.setEditable(false);
-    });
+    addEventListener('keydown',toggleEditOnKey);
   } else {
-    addEventListener('keydown',event=>{
-      if(!event.target?.closest?.('input, select, textarea') && (event.key==='e'||event.key==='E') && !event.ctrlKey && !event.altKey)layout.setEditable(!layout.editable);
-      else if(event.key==='Escape' && layout.editable)layout.setEditable(false);
-    });
+    addEventListener('keydown',toggleEditOnKey);
   }
 
   // Wire Widget Style tab inside #editor-bar for ALL widget surfaces (native desktop/floating AND preview!)
