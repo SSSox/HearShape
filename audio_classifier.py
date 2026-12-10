@@ -13,6 +13,7 @@ from audio_analysis import decode_audio, resample_audio
 from audio_ontology import SOUND_GROUPS, SoundGroup, map_audioset_label
 from audio_rescue import _stft, extract_stereo
 from logging_setup import get_logger
+from whisper_worker import _readline_with_timeout
 from model_manager import (
     detect_onnx_python,
     get_model_dir,
@@ -25,6 +26,8 @@ from model_manager import (
 log = get_logger("audio_classifier")
 
 CLASSIFY_RATE = 16000
+YAMNET_START_TIMEOUT = 60.0  # onnxruntime import and model load on a slow disk
+YAMNET_REPLY_TIMEOUT = 10.0  # one clip takes well under a second
 N_FFT = 1024
 HOP = 256
 
@@ -214,7 +217,7 @@ class YamnetOnnxBackend:
                 creationflags=creation_flags,
             )
             assert proc.stdout is not None
-            ready_line = proc.stdout.readline().strip()
+            ready_line = _readline_with_timeout(proc, YAMNET_START_TIMEOUT, "YAMNet").strip()
             msg = json.loads(ready_line) if ready_line else {}
             if msg.get("ready"):
                 self._worker = proc
@@ -301,8 +304,11 @@ class YamnetOnnxBackend:
                     b64 = base64.b64encode(clip.tobytes()).decode("ascii")
                     self._worker.stdin.write(json.dumps({"pcm_b64": b64}) + "\n")
                     self._worker.stdin.flush()
-                    resp_line = self._worker.stdout.readline().strip()
+                    resp_line = _readline_with_timeout(self._worker, YAMNET_REPLY_TIMEOUT, "YAMNet").strip()
                     if not resp_line:
+                        if self._worker.poll() is not None:  # stopped after the timeout, or died
+                            self._close_worker_unlocked()
+                            self._mode = "unavailable"
                         return []
                     msg = json.loads(resp_line)
                     top = msg.get("top") or []

@@ -19,7 +19,7 @@ WHISPER_REPLY_TIMEOUT = 40.0  # below the 45 s timeout of the background lyrics 
 WHISPER_START_TIMEOUT = 90.0  # loading a cached model on a slow disk
 
 
-def _readline_with_timeout(proc, seconds: float) -> str:
+def _readline_with_timeout(proc, seconds: float, worker: str = "Whisper") -> str:
     """One reply line, or "" after killing a worker that stopped answering."""
     box: list[str] = []
 
@@ -33,7 +33,7 @@ def _readline_with_timeout(proc, seconds: float) -> str:
     reader.start()
     reader.join(seconds)
     if reader.is_alive():
-        log.warning("Whisper worker did not answer in %.0f s; restarting it", seconds)
+        log.warning("%s worker did not answer in %.0f s; stopping it", worker, seconds)
         proc.kill()  # closes the pipe, which ends the read
         reader.join(2.0)
         return ""
