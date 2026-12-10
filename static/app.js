@@ -3269,9 +3269,15 @@
     if (file) recognizeUploadedFile(file);
   });
 
+  // R starts recognition. Ctrl+R, a held key, a text field and the setup wizard do not.
+  function isIdentifyHotkey(e) {
+    if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return false;
+    if (document.body.classList.contains('wizard-open')) return false;
+    if (e.target?.closest?.('input, select, textarea, [contenteditable]')) return false;
+    return e.key === 'r' || e.key === 'R' || e.key === 'к' || e.key === 'К';
+  }
   document.addEventListener('keydown', (e) => {
-    if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || e.target.tagName === 'TEXTAREA') return;
-    if (e.key === 'r' || e.key === 'R') triggerIdentify();
+    if (isIdentifyHotkey(e)) triggerIdentify();
   });
 
   const resumePanelPreviewBtn = byId('resumePanelPreviewBtn');
