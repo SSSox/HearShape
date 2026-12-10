@@ -212,8 +212,6 @@ class Recognition:
         # Smart track-lock state (eliminates 90%+ of redundant Shazam requests!)
         self.acoustic_detector = AcousticChangeDetector()
         self.locked_song: dict | None = None
-        self.locked_segment_id: int | None = None
-        self.locked_at: float = 0.0
         self.next_locked_recheck: float = 0.0
         self.rate_limited_at: float = float("-inf")
         self._position: tuple[float, float] | None = None  # place in the track, and when it was heard there
@@ -413,12 +411,10 @@ class Recognition:
         """Break the current track lock so the very next window triggers an immediate lookup."""
         log.debug("Unlocking track state (%s)", reason)
         self.locked_song = None
-        self.locked_segment_id = None
         self._lock_hints = ()
         self._lock_player = False
         self._title_check_until = 0.0
         self._doubt = None
-        self.locked_at = 0.0
         self.next_locked_recheck = 0.0
         self.locked_misses = 0
         self.segment_misses = 0
@@ -505,8 +501,6 @@ class Recognition:
         self._title_check_until = 0.0
         self._doubt = None
         self.locked_song = track
-        self.locked_segment_id = segment_id
-        self.locked_at = now
         self.locked_misses = 0
         self.segment_misses = 0
         self.next_search_after_misses = 0.0
