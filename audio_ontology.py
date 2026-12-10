@@ -37,6 +37,7 @@ SOUND_GROUPS: dict[str, SoundGroup] = {
 
 # Ordered keyword matchers covering AudioSet's 521 classes cleanly into semantic groups.
 _AUDIOSET_RULES: tuple[tuple[str, re.Pattern], ...] = (
+    ("music", re.compile(r"(?i)\bfrench horn\b")),  # before "horn" in transport
     ("rain", re.compile(r"(?i)\b(?:rain|raindrop|rain on surface|drizzle|rainfall|downpour)\b")),
     ("thunder", re.compile(r"(?i)\b(?:thunder|thunderstorm)\b")),
     ("wind", re.compile(r"(?i)\b(?:wind|rustling leaves|howl)\b")),
@@ -58,7 +59,8 @@ _AUDIOSET_RULES: tuple[tuple[str, re.Pattern], ...] = (
 
 
 # "Pop music" or "Keyboard (musical)" are music, not a pop sound or typing.
-_MUSICAL = re.compile(r"(?i)\b(?:music|musical|instrument)\b")
+# The same goes for "Tapping (guitar technique)" and "Wind chime".
+_MUSICAL = re.compile(r"(?i)\b(?:music|musical|instrument|guitar|chime)\b")
 _NOT_MUSICAL_GROUPS = ("wind", "keyboard", "sfx")
 
 
