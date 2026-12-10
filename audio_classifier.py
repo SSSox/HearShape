@@ -343,7 +343,6 @@ def _extract_dsp_scene(
     # 16 log-spaced visual bars (60..7000 Hz) using normalized relative dB range [-34 dB .. 0 dB]
     # so the spectrum visualizer shows real bass/mid/treble shape instead of saturating at 100%!
     edges = np.geomspace(60.0, 7000.0, 17)
-    mean_mag = np.mean(mag, axis=0)
     mean_pow = np.mean(power, axis=0)
     raw_band_mags = np.zeros(16, dtype=np.float32)
     for i in range(16):
@@ -367,7 +366,6 @@ def _extract_dsp_scene(
         "speech": min(1.0, float(np.sum(mean_pow[(freqs >= 300.0) & (freqs <= 3200.0)]) / total_pow) * 0.9),
         "music": min(1.0, float(np.sum(mean_pow[(freqs >= 80.0) & (freqs <= 5500.0)]) / total_pow)),
     }
-    _ = mean_mag  # reserved for clean diagnostics
 
     # --- 1. Music / Tonal Harmonics (narrow harmonic peaks in active bins + chroma contrast) ---
     mus_mask = (freqs >= 80.0) & (freqs <= 5500.0)

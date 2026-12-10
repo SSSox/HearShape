@@ -43,30 +43,22 @@ from cloud_engines import (
     audd_recognize_humming,
     audd_recognize_lyrics,
     audiotag_recognize,
-    parse_audd_track,
 )
 from enrichment import (
-    MetadataEnricher, clean_whisper_lyrics, has_catalog_metadata, is_safe_cover_url, lyrics_confirm, lyrics_overlap,
+    MetadataEnricher, clean_whisper_lyrics, has_catalog_metadata, lyrics_confirm, lyrics_overlap,
     lyrics_verdict, other_script, parse_cover_relation, same_lyrics,
 )
 from logging_setup import get_logger
 from melody_matcher import NAMED_SONG_SCORE, base_title, is_strong_match, song_key
 from model_manager import gpu_pack_dir, gpu_pack_status, has_gpu_pack, nvidia_driver_present
 from shazam_client import (
-    SHAZAM_COUNTRIES,
-    SHAZAM_HOSTS,
-    SHAZAM_MAX_IN_WINDOW,
-    SHAZAM_WINDOW_SEC,
     SHAZAM_RATE_LIMIT_BASE,
     ShazamBudgetSpent,
     ShazamHTTPClient,
     ShazamRateLimited,
-    _parse_proxy_list,
     retry_after_seconds,
 )
 from track_models import (
-    AMBIENT_ARTIST_PATTERNS,
-    AMBIENT_TITLE_PATTERNS,
     SHAZAM_SKIPPED,
     SHAZAM_UNAVAILABLE,
     RecognitionOutcome,
@@ -78,7 +70,6 @@ from track_models import (
     song,
 )
 from whisper_worker import (
-    _WHISPER_WORKER_SCRIPT,
     _WhisperWorker,
     detect_whisper_python,
     has_cached_whisper_model,
@@ -2504,10 +2495,6 @@ class Recognition:
             self.shazam_next_request = max(self.shazam_next_request, time.monotonic() + hint_sec)
             log.debug("Shazam returned no_match (server retryms=%s, capped_wait=%.1fs)", retry_ms, hint_sec)
         return None
-
-    @staticmethod
-    def _parse_audd_track(track: dict, source_label: str = "AudD") -> dict | None:
-        return parse_audd_track(track, source_label)
 
     async def recognize_audd(self, wav: bytes) -> dict | None:
         return await audd_recognize(self.post_audio, self.audd_token, wav)

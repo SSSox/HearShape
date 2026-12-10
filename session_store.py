@@ -237,14 +237,6 @@ class MelodySnapshotStore:
             self._items.move_to_end(str(snapshot_id))
             return item
 
-    def latest(self) -> dict | None:
-        now = time.monotonic()
-        with self._lock:
-            self._prune_locked(now)
-            if not self._items:
-                return None
-            return next(reversed(self._items.values()))
-
     def clear(self) -> None:
         with self._lock:
             self._items.clear()

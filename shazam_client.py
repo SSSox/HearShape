@@ -96,9 +96,6 @@ class ShazamHTTPClient(HTTPClientInterface):
             return SHAZAM_MAX_IN_WINDOW
         return max(0, SHAZAM_MAX_IN_WINDOW - len(self._prune_window(now)))
 
-    def max_tokens(self) -> int:
-        return SHAZAM_MAX_IN_WINDOW
-
     def _candidate_urls(self, url: str) -> list[tuple[str, str]]:
         """Return [(host, url)] in round-robin order preferring hosts with spare sliding-window budget."""
         if "://amp.shazam.com/" not in url and "://cdn.shazam.com/" not in url:

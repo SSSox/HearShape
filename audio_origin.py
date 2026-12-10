@@ -112,13 +112,6 @@ OTHER_KNOWN_APPS = {
     "audacity": ("Audacity", "Аудиоредактор"),
 }
 
-KNOWN_APPS = {
-    **MEDIA_APPS,
-    **{k: v[0] for k, v in COMM_APPS.items()},
-    **{k: v[0] for k, v in SYSTEM_APPS.items()},
-    **{k: v[0] for k, v in OTHER_KNOWN_APPS.items()},
-}
-
 TITLE_DOMAIN_HINTS = (
     (re.compile(r"(?i)\byoutube\s+music\b"), "music.youtube.com"),
     (re.compile(r"(?i)\byoutube\b"), "youtube.com"),
