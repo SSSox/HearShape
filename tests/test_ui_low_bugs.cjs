@@ -157,3 +157,25 @@ test('overlay keys: Escape in a field does not close the widget, the Russian lay
   assert.match(overlay, /event\.key==='Escape'\)\{\s*if\(inField\(event\)\)\{event\.target\.blur\(\);return;\}/);
   assert.equal((overlay.match(/addEventListener\('keydown',toggleEditOnKey\)/g) || []).length, 2);
 });
+
+test('Escape leaves the settings page but not while a field, a list or the wizard uses the key', () => {
+  const state = { open: true, wizard: false };
+  const document = { body: { classList: { contains: () => state.wizard } } };
+  const byId = () => ({ classList: { contains: () => state.open } });
+  const isEscape = new Function('document', 'byId', `${slice(app, '  function isSettingsEscape(e)', '  document.addEventListener')}
+    return isSettingsEscape;`)(document, byId);
+  const page = { closest: () => null };
+  assert.equal(isEscape({ key: 'Escape', target: page }), true);
+  assert.equal(isEscape({ key: 'Escape', target: { closest: () => ({}) } }), false, 'a select closes its own list');
+  assert.equal(isEscape({ key: 'Escape', target: page, defaultPrevented: true }), false);
+  assert.equal(isEscape({ key: 'a', target: page }), false);
+  state.wizard = true;
+  assert.equal(isEscape({ key: 'Escape', target: page }), false);
+  state.wizard = false; state.open = false;
+  assert.equal(isEscape({ key: 'Escape', target: page }), false);
+});
+
+test('a history row is not a button, because it holds a checkbox and a button', () => {
+  assert.match(app, /const mainRow = element\('div', 'history-main-row'\);\s*mainRow\.setAttribute\('role', 'button'\);\s*mainRow\.tabIndex = 0;/);
+  assert.doesNotMatch(app, /element\('button', 'history-main-row'\)/);
+});
