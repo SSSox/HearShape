@@ -6,6 +6,7 @@ if /I "%~1"=="--debug" (
     set HEARSHAPE_DEBUG=1
     set HEARSHAPE_TIMING=1
 )
+cd /d "%~dp0"
 echo.
 echo   === HearShape — Real-time Song Recognizer ===
 echo   Starting server... Browser will open automatically.
@@ -17,4 +18,9 @@ if exist "%~dp0.venv\Scripts\python.exe" (
     "%~dp0.venv\Scripts\python.exe" "%~dp0app.py"
 ) else (
     python "%~dp0app.py"
+)
+if errorlevel 1 (
+    echo.
+    echo   HearShape stopped with an error. Details: %~dp0logs\hearshape.log
+    pause
 )
