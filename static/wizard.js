@@ -828,6 +828,11 @@
         return `<span class="wiz-dot ${n === this.step ? 'active' : (n < this.step ? 'done' : '')}" aria-hidden="true"></span>`;
       }).join('');
 
+      // A redraw of the same step keeps the keyboard where it was (the pressed option is rebuilt).
+      const focusables = () => Array.from(this.el.querySelectorAll('button, select, input, textarea, a[href]'));
+      const keepIndex = !focusHeading && this.el.contains(document.activeElement)
+        ? focusables().indexOf(document.activeElement) : -1;
+
       this.el.innerHTML = `
         <div class="wizard-modal" lang="${escHtml(this.draft.app_lang)}">
           <div class="wizard-head">
@@ -854,6 +859,7 @@
           </div>
         </div>`;
       this.bindEvents();
+      if (keepIndex >= 0) focusables()[keepIndex]?.focus();
       if (focusHeading || (this.isOpen && typeof document !== 'undefined' && !this.el.contains(document.activeElement))) {
         setTimeout(() => {
           if (!this.isOpen || !this.el) return;
