@@ -238,6 +238,11 @@ class MetadataEnricher:
             return True, self._cache[key]
         return False, None
 
+    def catalogs_paused(self) -> bool:
+        """True while a cover catalog is waiting out a rate limit or a network error."""
+        now = time.monotonic()
+        return any(now < self._cooldown.get(name, 0) for name in ("itunes", "deezer"))
+
     def _cache_put(self, key: tuple[str, str], value: dict | None) -> None:
         self._cache[key] = value
         self._cache.move_to_end(key)
@@ -259,8 +264,7 @@ class MetadataEnricher:
 
         # "Nothing found" is remembered only when a catalog really answered: after a 429 or
         # a network error the next call has to ask again, or the track stays without a cover.
-        now = time.monotonic()
-        if result is not None or not any(now < self._cooldown.get(name, 0) for name in ("itunes", "deezer")):
+        if result is not None or not self.catalogs_paused():
             self._cache_put(key, result)
         if result:
             log.debug(

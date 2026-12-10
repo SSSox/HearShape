@@ -696,7 +696,9 @@ class Recognition:
                 return None
             verified = await self.enricher.enrich(info.title, info.artist, verify_only=True)
             if not verified:
-                self._last_smtc_verified[ident] = None
+                # A catalog that is on pause did not answer: ask again on the next pass.
+                if not self.enricher.catalogs_paused():
+                    self._last_smtc_verified[ident] = None
                 return None
             result = song(
                 verified["title"],
