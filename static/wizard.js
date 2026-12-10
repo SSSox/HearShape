@@ -357,6 +357,8 @@
     }
 
     close({ cancelled = false } = {}) {
+      // Settings are on their way to the server: leaving now would lose the result.
+      if (cancelled && this.saving) return;
       this.isOpen = false;
       if (this.el) this.el.hidden = true;
       document.body.classList.remove('wizard-open');
