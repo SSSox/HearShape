@@ -3145,6 +3145,7 @@
     queue(group) {
       this.pending[group] = structuredClone(this.config[group]);
       this.version++;
+      this.saveRetries = 0;
       clearTimeout(this.saveTimer);
       this.saveTimer = setTimeout(() => this.save(), 140);
     }
