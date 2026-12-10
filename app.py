@@ -1025,7 +1025,30 @@ async def lifespan(app: FastAPI):
             close_session_log()
 
 
+class BodyLimitMiddleware:
+    """Refuse a request by its declared size, before any handler reads the body into memory."""
+
+    def __init__(self, app, max_bytes: int):
+        self.app = app
+        self.max_bytes = max_bytes
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] == "http" and scope.get("method") not in ("GET", "HEAD", "OPTIONS"):
+            headers = dict(scope.get("headers") or [])
+            declared = headers.get(b"content-length")
+            if declared is None and b"transfer-encoding" in headers:
+                # A body of unknown length could not be bounded here; the interface never sends one.
+                await JSONResponse({"message": "Content-Length required"}, status_code=411)(scope, receive, send)
+                return
+            if declared is not None and (not declared.isdigit() or int(declared) > self.max_bytes):
+                await JSONResponse({"message": "Request body too large"}, status_code=413)(scope, receive, send)
+                return
+        await self.app(scope, receive, send)
+
+
 app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+# Multipart framing adds a little to the largest allowed audio upload.
+app.add_middleware(BodyLimitMiddleware, max_bytes=MAX_UPLOAD_BYTES + 1024 * 1024)
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=list(LOCAL_HOSTS), www_redirect=False)
 
 

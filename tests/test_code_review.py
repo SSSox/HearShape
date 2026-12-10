@@ -276,3 +276,35 @@ class YamnetWorkerTimeoutTests(unittest.TestCase):
         self.assertEqual(result, [])
         self.assertLess(time.monotonic() - started, 3)
         self.assertEqual(backend._mode, "unavailable")
+
+
+class RequestBodyLimitTests(unittest.IsolatedAsyncioTestCase):
+    async def _status(self, method, headers):
+        sent = []
+
+        async def inner(scope, receive, send):
+            await send({"type": "http.response.start", "status": 204, "headers": []})
+            await send({"type": "http.response.body", "body": b""})
+
+        async def receive():
+            return {"type": "http.request", "body": b"", "more_body": False}
+
+        async def send(message):
+            sent.append(message)
+
+        limit = app_module.BodyLimitMiddleware(inner, max_bytes=1000)
+        await limit({"type": "http", "method": method, "headers": headers}, receive, send)
+        return sent[0]["status"]
+
+    async def test_an_oversized_or_unsized_body_is_refused_before_it_is_read(self):
+        self.assertEqual(await self._status("POST", [(b"content-length", b"1000")]), 204)
+        self.assertEqual(await self._status("POST", []), 204)
+        self.assertEqual(await self._status("POST", [(b"content-length", b"1001")]), 413)
+        self.assertEqual(await self._status("POST", [(b"content-length", b"-5")]), 413)
+        self.assertEqual(await self._status("POST", [(b"transfer-encoding", b"chunked")]), 411)
+        self.assertEqual(await self._status("GET", [(b"content-length", b"99999")]), 204)
+
+    def test_the_limit_leaves_room_for_the_largest_audio_upload(self):
+        limits = [m for m in app_module.app.user_middleware if m.cls is app_module.BodyLimitMiddleware]
+        self.assertEqual(len(limits), 1)
+        self.assertGreater(limits[0].kwargs["max_bytes"], app_module.MAX_UPLOAD_BYTES)
