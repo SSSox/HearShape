@@ -74,7 +74,8 @@ class RingBufferHandler(logging.Handler):
         with self._lock:
             items = list(self._records)
         if level:
-            min_lvl = getattr(logging, level.upper(), logging.DEBUG)
+            # getattr alone would also return non-level attributes such as logging.BASIC_FORMAT.
+            min_lvl = logging.getLevelNamesMapping().get(level.upper(), logging.DEBUG)
             items = [item for item in items if getattr(logging, item["level"], 0) >= min_lvl]
         return items[-limit:]
 
