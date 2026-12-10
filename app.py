@@ -122,11 +122,26 @@ def publish_library_status(state, catalog) -> None:
 _library_swap_lock = threading.Lock()
 
 
+def learned_cache_path() -> Path | None:
+    """Where recognized tracks are remembered, or None when HEARSHAPE_CACHE=0 turns that off."""
+    if os.getenv("HEARSHAPE_CACHE", "1") == "0":
+        return None
+    return default_cache_dir(Path(__file__).resolve().parent) / "learned_catalog.json.gz"
+
+
+def publish_from_thread(state) -> None:
+    """publish() wakes asyncio events, so a worker thread has to hand it to the event loop."""
+    loop = getattr(state, "loop", None)
+    if loop is None or loop.is_closed():
+        publish(state)
+    else:
+        loop.call_soon_threadsafe(publish, state)
+
+
 def _scan_library(state, folder: Path, scan: int) -> None:
     """Index a folder and swap it in, unless a newer scan has started meanwhile."""
     try:
-        cache_dir = default_cache_dir(Path(__file__).resolve().parent)
-        cache_path = cache_dir / "learned_catalog.json.gz"
+        cache_path = learned_cache_path()
         new_cat = LocalCatalog(folder, threading.Event())
         with _library_swap_lock:
             if scan != state.library_scan_seq:
@@ -145,7 +160,7 @@ def _scan_library(state, folder: Path, scan: int) -> None:
         if scan != state.library_scan_seq:
             return
         state.library_status = {"indexing": False, "indexed": 0, "path": str(folder), "error": str(err)[:160]}
-    publish(state)
+    publish_from_thread(state)
 
 
 def _finish_library_copy(state, copy_old_library) -> None:
@@ -159,9 +174,7 @@ def _finish_library_copy(state, copy_old_library) -> None:
 async def recognize_windows(state, stop: threading.Event, windows: asyncio.Queue, media_watcher: WindowsMediaWatcher):
     pref_lib = str(getattr(state, "library_dir", "") or "").strip()
     library = Path(os.getenv("HEARSHAPE_LIBRARY") or pref_lib or Path(__file__).with_name("library")).expanduser()
-    cache_enabled = os.getenv("HEARSHAPE_CACHE", "1") != "0"
-    cache_dir = default_cache_dir(Path(__file__).resolve().parent)
-    cache_path = (cache_dir / "learned_catalog.json.gz") if cache_enabled else None
+    cache_path = learned_cache_path()
 
     # A restart after a failure keeps the catalog it already has instead of indexing the library again.
     catalog = getattr(state, "catalog", None)
@@ -689,7 +702,8 @@ async def lifespan(app: FastAPI):
     device_changed = threading.Event()
     paused_event = threading.Event()
     state.listening_paused_event = paused_event
-    loop = asyncio.get_running_loop()
+    state.loop = loop = asyncio.get_running_loop()
+    smtc_tasks: set[asyncio.Task] = set()  # the loop keeps only weak references to tasks
     windows = asyncio.Queue(maxsize=PENDING_WINDOWS)
     next_backlog_log = 0.0
 
@@ -861,8 +875,13 @@ async def lifespan(app: FastAPI):
                 getattr(info, "artist", ""),
                 getattr(info, "status", "Playing"),
             )
-        if not stop.is_set():
-            loop.call_soon_threadsafe(lambda: asyncio.create_task(handle_smtc_change()))
+
+        def start():
+            task = asyncio.create_task(handle_smtc_change())
+            smtc_tasks.add(task)
+            task.add_done_callback(smtc_tasks.discard)
+
+        notify(start)
 
     def on_origin_change(origin_dict):
         def apply():
@@ -1098,7 +1117,7 @@ async def manage_yamnet_model(request: Request):
         def _on_ready():
             if classifier is not None and classifier.reload_models():
                 log.info("Upgraded live sound classifier to %s", classifier.backend_name)
-            publish(app.state)
+            publish_from_thread(app.state)
 
         started = schedule_yamnet_download(on_ready=_on_ready, offline=False, allow_auto=True)
         publish(app.state)
@@ -2163,11 +2182,11 @@ async def clear_history(request: Request):
 async def shutdown(request: Request):
     if not is_same_origin(request):
         return JSONResponse({"message": "Forbidden"}, status_code=403)
-    if getattr(app.state, "desktop_windows", None) is not None:
-        await asyncio.to_thread(app.state.desktop_windows.close_all)
     server = getattr(app.state, "server", None)
     if server is None:
         return JSONResponse({"message": "Stop HearShape from the terminal"}, status_code=503)
+    if getattr(app.state, "desktop_windows", None) is not None:
+        await asyncio.to_thread(app.state.desktop_windows.close_all)
     server.should_exit = True
     return {"message": "Server is shutting down"}
 

@@ -3,16 +3,21 @@
 import gzip
 import json
 import logging
+import os
 import sys
 import tempfile
+import threading
 import time
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
+from unittest import mock
 
 import aiohttp
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+import app as app_module
 from audio_ontology import map_audioset_label
 from enrichment import MetadataEnricher
 from local_catalog import LocalCatalog
@@ -104,6 +109,27 @@ class EnricherCacheTests(unittest.IsolatedAsyncioTestCase):
         enricher._cooldown.clear()
         self.assertIsNone(await enricher.enrich("Song", "Artist"))
         self.assertEqual(len(calls), 4)
+
+
+class LibraryScanTests(unittest.TestCase):
+    def test_a_rescan_does_not_bring_back_a_cache_that_is_switched_off(self):
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, {"HEARSHAPE_CACHE": "0"}):
+            state = SimpleNamespace(library_scan_seq=1, clients=None, current=None)
+            app_module._scan_library(state, Path(tmp), 1)
+
+            self.assertIsNone(state.catalog._cache_path)
+            self.assertFalse(state.library_status["indexing"])
+
+    def test_a_worker_thread_hands_the_update_to_the_event_loop(self):
+        handed = []
+        loop = SimpleNamespace(is_closed=lambda: False, call_soon_threadsafe=lambda fn, *args: handed.append((fn, args)))
+        state = SimpleNamespace(loop=loop, clients=None, current=None)
+
+        worker = threading.Thread(target=app_module.publish_from_thread, args=(state,))
+        worker.start()
+        worker.join()
+
+        self.assertEqual(handed, [(app_module.publish, (state,))])
 
 
 if __name__ == "__main__":
