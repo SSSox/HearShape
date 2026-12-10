@@ -317,6 +317,11 @@ fn run(args: &[String]) -> (u8, bool) {
                 external_zip = Some(clean_path(&args[i + 1]));
                 i += 1;
             }
+            // Installing somewhere else than asked would be worse than not installing.
+            option @ ("--install-dir" | "--zip") => {
+                eprintln!("[HearShape Setup] {option} needs a path after it.");
+                return (2, false);
+            }
             _ => {}
         }
         i += 1;
