@@ -325,7 +325,7 @@
           <div id="importPreviewSummary" class="keys-hint" style="margin:4px 0"></div>
           <div id="importPreviewScope" class="keys-hint" style="margin:2px 0 8px"></div>
           <div class="visual-actions">
-            <input type="text" id="importTargetNameInput" class="visual-name" maxlength="48" placeholder="Название темы" data-i18n-placeholder="settings.transfer.theme_name_ph">
+            <input type="text" id="importTargetNameInput" class="visual-name" maxlength="48" placeholder="Название темы" data-i18n-placeholder="settings.transfer.theme_name_ph" aria-label="Название темы" data-i18n-aria="settings.transfer.theme_name_ph">
             <button type="button" class="ctrl-btn primary" id="importSaveCopyBtn" data-i18n="transfer.save_copy">Сохранить как копию</button>
             <button type="button" class="ctrl-btn" id="importApplyNowBtn" hidden data-i18n="transfer.apply_now">Импортировать и применить</button>
             <button type="button" class="ctrl-btn danger-btn" id="importOverwriteBtn" hidden data-i18n="transfer.overwrite">Заменить существующую тему</button>
@@ -380,7 +380,7 @@
     </div>
 
     <div class="orb-quick-bar" id="orbQuickBar" aria-label="Быстрые настройки сферы">
-      <div class="orb-trigger-badge" id="orbTriggerBadge" aria-live="polite">Триггер: Ожидание</div>
+      <div class="orb-trigger-badge" id="orbTriggerBadge">Триггер: Ожидание</div>
       <div class="orb-quick-knobs">
         <label class="orb-quick-knob"><span data-i18n="orb.knob.motion">Движение</span><input type="range" id="orbQuickMotion" min="0" max="2" step="0.05" value="1" data-i18n-aria="orb.knob.motion" aria-label="Движение"></label>
         <label class="orb-quick-knob"><span data-i18n="orb.knob.light">Свет</span><input type="range" id="orbQuickLight" min="0" max="2" step="0.05" value="1" data-i18n-aria="orb.knob.light" aria-label="Свет"></label>
@@ -631,7 +631,7 @@
         </div>
         <div class="melody-pre-hint" id="melodyPreHint" hidden></div>
         <div class="melody-row">
-          <input type="text" id="melodyHintInput" class="melody-hint-input" maxlength="120" data-i18n-placeholder="melody.hint_ph" placeholder="Подсказка (необязательно): артист, игра, аниме или жанр — ускоряет онлайн-сверку превью">
+          <input type="text" id="melodyHintInput" class="melody-hint-input" maxlength="120" data-i18n-placeholder="melody.hint_ph" data-i18n-aria="melody.hint_ph" aria-label="Подсказка для поиска: артист, игра, аниме или жанр" placeholder="Подсказка (необязательно): артист, игра, аниме или жанр — ускоряет онлайн-сверку превью">
           <label><input type="checkbox" id="melodyLocalOnlyCheck"> <span data-i18n="melody.local_only">Только локально</span></label>
         </div>
 
