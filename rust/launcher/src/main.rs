@@ -7,6 +7,7 @@ use std::process::{Command, ExitCode};
 const VERSION: &str = include_str!("../../../VERSION").trim_ascii();
 const CORE_IMPORT_CHECK: &str = "import aiohttp, fastapi, uvicorn, numpy, pyaudiowpatch, shazamio";
 const LOCK_FILE: &str = "requirements-lock.txt";
+const MIN_PYTHON: (u32, u32) = (3, 11);
 const NEEDS_INTERNET: &str = "The first launch needs an internet connection: HearShape downloads its Python packages from pypi.org. Connect to the internet (or check your proxy or firewall) and start HearShape again.";
 
 fn resolve_app_dir() -> PathBuf {
@@ -31,10 +32,26 @@ fn resolve_app_dir() -> PathBuf {
     env::current_dir().unwrap_or_else(|_| PathBuf::from("."))
 }
 
+/// True for the output of `python --version` when it names Python 3.11 or newer.
+fn python_version_supported(version_output: &str) -> bool {
+    let Some(version) = version_output.trim().strip_prefix("Python ") else {
+        return false;
+    };
+    let mut parts = version.split('.').map(|part| {
+        part.chars().take_while(char::is_ascii_digit).collect::<String>().parse::<u32>().ok()
+    });
+    match (parts.next().flatten(), parts.next().flatten()) {
+        (Some(major), Some(minor)) => (major, minor) >= MIN_PYTHON,
+        _ => false,
+    }
+}
+
 fn find_system_python() -> Option<(PathBuf, Vec<&'static str>)> {
     for (bin, args) in [("py", vec!["-3"]), ("python", Vec::new())] {
         if let Ok(out) = Command::new(bin).args(&args).arg("--version").output() {
-            if out.status.success() {
+            // Python 2 and some old builds print the version to stderr.
+            let text = [out.stdout, out.stderr].concat();
+            if out.status.success() && python_version_supported(&String::from_utf8_lossy(&text)) {
                 return Some((PathBuf::from(bin), args));
             }
         }
@@ -390,6 +407,17 @@ fn main() -> ExitCode {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_python_3_11_or_newer_is_accepted() {
+        assert!(python_version_supported("Python 3.11.9\r\n"));
+        assert!(python_version_supported("Python 3.14.0rc1"));
+        assert!(python_version_supported("Python 4.0.0"));
+        assert!(!python_version_supported("Python 3.10.11"));
+        assert!(!python_version_supported("Python 2.7.18"));
+        assert!(!python_version_supported("Python"));
+        assert!(!python_version_supported(""));
+    }
 
     #[test]
     fn a_new_dependency_list_is_noticed_until_it_is_installed() {
