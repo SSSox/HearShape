@@ -193,14 +193,15 @@ def _download_file(
             req = urllib.request.Request(url, headers={"User-Agent": "HearShape/2.0"})
             hasher = hashlib.sha256()
             written = 0
+            cancelled = False
             with urllib.request.urlopen(req, timeout=25) as resp:
                 if getattr(resp, "status", 200) != 200:
                     continue
                 with tmp.open("wb") as out:
                     while True:
                         if cancel.is_set():
-                            tmp.unlink(missing_ok=True)
-                            return False
+                            cancelled = True
+                            break
                         chunk = resp.read(128 * 1024)
                         if not chunk:
                             break
@@ -209,6 +210,10 @@ def _download_file(
                         written += len(chunk)
                         if progress is not None:
                             progress(written)
+            if cancelled:
+                # Windows cannot delete a file that is still open, so this waits for the `with` above.
+                tmp.unlink(missing_ok=True)
+                return False
             if written < min_bytes:
                 log.warning("Downloaded file too small (%d bytes) from %s", written, url)
                 tmp.unlink(missing_ok=True)
