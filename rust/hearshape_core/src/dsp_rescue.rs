@@ -87,10 +87,8 @@ fn stft_1024(samples: &[f32], plan: &FftPlan, win: &[f32]) -> (Vec<f32>, Vec<f32
             frame_b[i] = if sb.is_finite() { sb } else { 0.0 } * w;
         }
         let row_a = f_idx * RESCUE_BINS;
-        let row_b = (f_idx + 1) * RESCUE_BINS;
         let (re_a_part, re_rest) = spec_re[row_a..].split_at_mut(RESCUE_BINS);
         let (im_a_part, im_rest) = spec_im[row_a..].split_at_mut(RESCUE_BINS);
-        let _ = row_b;
         plan.rfft_pair_complex_with_scratch(
             &frame_a,
             &frame_b,
