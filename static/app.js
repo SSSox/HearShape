@@ -1294,9 +1294,16 @@
       if (!item) {
         item = element('div', (isFresh ? 'history-item is-new' : 'history-item') + (isOpen ? ' expanded' : ''));
         item.dataset.key = key;
-        const mainRow = element('button', 'history-main-row');
-        mainRow.type = 'button';
+        // Not a <button>: the row holds a checkbox and a button of its own.
+        const mainRow = element('div', 'history-main-row');
+        mainRow.setAttribute('role', 'button');
+        mainRow.tabIndex = 0;
         mainRow.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+        mainRow.addEventListener('keydown', (ev) => {
+          if (ev.target !== mainRow || (ev.key !== 'Enter' && ev.key !== ' ')) return;
+          ev.preventDefault();
+          mainRow.click();
+        });
         mainRow.addEventListener('click', () => {
           if (expandedHistoryKeys.has(key)) expandedHistoryKeys.delete(key);
           else expandedHistoryKeys.add(key);
@@ -3282,8 +3289,19 @@
     if (e.target?.closest?.('input, select, textarea, [contenteditable]')) return false;
     return e.key === 'r' || e.key === 'R' || e.key === 'к' || e.key === 'К';
   }
+  // Escape leaves the settings page, unless a field, a list or a dialog needs the key itself.
+  function isSettingsEscape(e) {
+    if (e.key !== 'Escape' || e.defaultPrevented) return false;
+    if (!byId('settingsPanel').classList.contains('open')) return false;
+    if (document.body.classList.contains('wizard-open')) return false;
+    return !e.target?.closest?.('input, select, textarea, [contenteditable], [role="dialog"], dialog');
+  }
   document.addEventListener('keydown', (e) => {
     if (isIdentifyHotkey(e)) triggerIdentify();
+    else if (isSettingsEscape(e)) {
+      setSettingsOpen(false);
+      byId('settingsBtn').focus();
+    }
   });
 
   const resumePanelPreviewBtn = byId('resumePanelPreviewBtn');
