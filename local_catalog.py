@@ -594,6 +594,18 @@ class LocalCatalog:
                 key = _track_key(title, artist, version)
                 if key in self._track_keys:
                     continue
+                # Read everything that can be malformed first: a track is added whole or not at all,
+                # and one bad record does not cost the records after it.
+                try:
+                    segments = int(item.get("segments") or 1)
+                    parsed_lms = [
+                        (int(entry[0]), int(entry[1]), int(entry[2]), int(entry[3]))
+                        for entry in landmarks
+                        if isinstance(entry, list) and len(entry) == 4
+                    ]
+                    chroma = dequantize_chroma(item["chroma"]) if item.get("chroma") else None
+                except (ValueError, TypeError, KeyError, OverflowError):
+                    continue
                 tid = len(self.tracks)
                 self.tracks.append({
                     "title": title[:300],
@@ -607,21 +619,16 @@ class LocalCatalog:
                     "version": version,
                 })
                 self._track_keys[key] = tid
-                self._learned_segments[tid] = int(item.get("segments") or 1)
+                self._learned_segments[tid] = segments
                 valid_lms = []
-                for entry in landmarks:
-                    if isinstance(entry, list) and len(entry) == 4:
-                        b, p1, p2, pos = int(entry[0]), int(entry[1]), int(entry[2]), int(entry[3])
-                        fp = (b, p1, p2)
-                        postings = self.index[fp]
-                        if len(postings) <= MAX_POSTINGS:
-                            postings.append((tid, pos))
-                            valid_lms.append((b, p1, p2, pos))
+                for b, p1, p2, pos in parsed_lms:
+                    postings = self.index[(b, p1, p2)]
+                    if len(postings) <= MAX_POSTINGS:
+                        postings.append((tid, pos))
+                        valid_lms.append((b, p1, p2, pos))
                 self._learned_landmarks[tid] = valid_lms
-                if item.get("chroma"):
-                    c_arr = dequantize_chroma(item["chroma"])
-                    if len(c_arr) >= 10:
-                        self._melody_chroma[tid] = c_arr
+                if chroma is not None and len(chroma) >= 10:
+                    self._melody_chroma[tid] = chroma
                 self.learned_count += 1
         except (OSError, ValueError, TypeError, KeyError, EOFError, zlib.error):
             pass
