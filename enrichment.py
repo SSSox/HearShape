@@ -257,7 +257,11 @@ class MetadataEnricher:
         if result is None:
             result = await self._lookup_deezer(title, artist)
 
-        self._cache_put(key, result)
+        # "Nothing found" is remembered only when a catalog really answered: after a 429 or
+        # a network error the next call has to ask again, or the track stays without a cover.
+        now = time.monotonic()
+        if result is not None or not any(now < self._cooldown.get(name, 0) for name in ("itunes", "deezer")):
+            self._cache_put(key, result)
         if result:
             log.debug(
                 "Enriched '%s - %s' via %s (duration=%ss, cover=%s)",
