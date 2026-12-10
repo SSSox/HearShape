@@ -39,6 +39,13 @@ MAX_DECODED_SECONDS = 600.0
 MAX_CONCURRENT_SEARCHES = 2
 
 
+def _forget_search(active_map: dict, search_id: str, task) -> None:
+    """Drop a finished search, unless a newer one took over the same id and must stay cancellable."""
+    entry = active_map.get(search_id) if search_id else None
+    if entry is not None and entry.get("task") is task:
+        del active_map[search_id]
+
+
 async def _read_bounded_body(request: Request, max_bytes: int) -> bytes | None:
     """Read request body incrementally and abort immediately once max_bytes is exceeded."""
     raw_cl = request.headers.get("content-length")
@@ -524,6 +531,7 @@ def build_melody_router(*, max_upload_bytes: int) -> APIRouter:
             active_map = {}
             state._active_melody_searches = active_map
         registered_sid = ""
+        work_task = None
 
         try:
             if "application/json" in content_type or not content_type:
@@ -809,8 +817,7 @@ def build_melody_router(*, max_upload_bytes: int) -> APIRouter:
                 **dur_fields,
             }
         finally:
-            if registered_sid:
-                active_map.pop(registered_sid, None)
+            _forget_search(active_map, registered_sid, work_task)
             _release_search_slot_when_settled(state, in_flight_threads)
 
     return router
