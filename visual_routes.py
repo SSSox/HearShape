@@ -633,7 +633,11 @@ def build_visual_router(static_dir: Path, browser_headers: dict[str, str]) -> AP
                     "deletedThemes": next_deleted,
                 }
             )
-            await asyncio.to_thread(write_config, state.visual_config_path, config)
+            try:
+                await asyncio.to_thread(write_config, state.visual_config_path, config)
+            except OSError:
+                log.exception("Could not persist the imported settings")
+                return JSONResponse({"message": "Could not save settings"}, status_code=500)
             state.visual_config = config
         vengine = getattr(state, "visual_state", None)
         if vengine is not None and apply_now:
