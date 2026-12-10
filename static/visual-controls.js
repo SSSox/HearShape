@@ -80,6 +80,8 @@
     theme_missing: 'Запрошенная тема OBS не найдена — проверьте параметр ?theme= в ссылке источника',
   };
   const OBS_DRAFT_STORAGE_KEY = 'hearshape_obs_draft_v1';
+  const SAVE_RETRY_MS = 3000;
+  const SAVE_RETRY_LIMIT = 5;
 
   const LIVE_ONLY_OVERLAY_KEYS = new Set(['enabled', 'musicOnly', 'musicDevice', 'musicDeviceName', 'autoHide', 'hideDelay']);
   const EDITOR_PREF_KEYS = new Set(['editorGrid', 'editorGridSize', 'editorGuides', 'editorSafeGuide', 'editorSnap', 'editorLabels']);
@@ -3153,6 +3155,7 @@
       const outgoing = this.pending;
       this.pending = {};
       const version = this.version;
+      let failed = false;
       try {
         const body = { ...outgoing };
         // An empty group is a reset and is sent as it is.
@@ -3172,6 +3175,7 @@
           this.visualizer.syncVisualState(saved.visual_state);
           delete saved.visual_state;
         }
+        this.saveRetries = 0;
         if (this.version === version) {
           this.config = saved;
           this.refresh();
@@ -3180,10 +3184,18 @@
           for (const g of Object.keys(outgoing)) this.synced[g] = structuredClone(outgoing[g]);
         }
       } catch {
+        // Keep the unsent groups: a newer edit of the same group already replaced them.
+        for (const g of Object.keys(outgoing)) if (!(g in this.pending)) this.pending[g] = outgoing[g];
+        failed = true;
         this.setStatusText('Не удалось сохранить настройки визуализации.');
       } finally {
         this.saving = false;
-        if (Object.keys(this.pending).length) this.save();
+        if (failed) {
+          clearTimeout(this.saveTimer);
+          this.saveRetries = (this.saveRetries || 0) + 1;
+          // A few spaced retries; after that the next edit sends everything.
+          if (this.saveRetries <= SAVE_RETRY_LIMIT) this.saveTimer = setTimeout(() => this.save(), SAVE_RETRY_MS);
+        } else if (Object.keys(this.pending).length) this.save();
       }
     }
   }
