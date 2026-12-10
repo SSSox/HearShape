@@ -25,7 +25,6 @@ from legacy_names import adopt_legacy_env, adopt_legacy_install, current_schema,
 
 adopt_legacy_env()  # before modules read HEARSHAPE_* variables
 
-from audio_analysis import decode_audio
 from audio_classifier import AudioSceneClassifier
 from audio_origin import AudioOriginWatcher
 from capture import capture_audio, current_device_info, current_device_name, diagnose_audio_devices, list_audio_devices
@@ -48,7 +47,6 @@ from melody_routes import build_melody_router
 from model_manager import (
     cancel_gpu_pack_download,
     cancel_yamnet_download,
-    download_yamnet_model,
     gpu_pack_status,
     model_status,
     schedule_gpu_pack_download,
@@ -60,17 +58,14 @@ from session_store import (
     HOST,
     LOCAL_HOSTS,
     PORT,
-    RING_BUFFER_SECONDS,
     SUPPORTED_APP_LANGS,
     SUPPORTED_UI_MODES,
     RollingAudioBuffer,
     UI_SESSION_COOKIE,
-    _attach_scene_context,
     _collect_context_hints,
     _collection_entry_from_track,
     _collection_entry_key,
     _delete_history_archive,
-    _find_recent_history,
     _has_history_archive,
     _load_dotenv,
     _persist_history_archive,
@@ -82,7 +77,6 @@ from session_store import (
     _redact_entry,
     _redact_origin,
     _save_app_prefs,
-    _save_history_prefs,
     _snapshot_payload,
     _visual_source_key,
     attach_layer,
@@ -103,7 +97,7 @@ from visual_lyrics import clock_position, track_matches
 from visual_routes import build_visual_router
 from visual_settings import MODES, normalize_config, public_overlay, read_config, source_allowed, source_status, write_config
 from visual_state import VisualStateEngine
-from web_ui import VISUAL_ASSETS, csp_headers_for_mode, load_web_ui
+from web_ui import csp_headers_for_mode, load_web_ui
 
 PENDING_WINDOWS = 6
 CONCURRENT_LOOKUPS = 3

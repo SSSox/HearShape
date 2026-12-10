@@ -19,7 +19,6 @@ from audio_classifier import AudioSceneClassifier
 from audio_origin import parse_origin_record, split_primary_and_independent
 from effect_detector import analyze_audio_effects
 from local_catalog import LocalCatalog, decode_audio_file_bytes
-from melody_matcher import extract_chroma_sequence
 from scene_graph import AudioSceneGraph
 from track_models import same_song
 from visual_state import VisualStateEngine

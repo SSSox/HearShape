@@ -7,7 +7,6 @@ alignment, plus off-diagonal contrast to avoid false positives on generic chord 
 
 from __future__ import annotations
 
-import math
 import re
 import unicodedata
 

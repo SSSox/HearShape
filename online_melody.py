@@ -34,11 +34,9 @@ from local_catalog import decode_audio_file_bytes
 from logging_setup import get_logger
 from melody_matcher import (
     base_title,
-    dequantize_chroma,
     extract_chroma_sequence,
     is_strong_match,
     match_melody_candidates,
-    quantize_chroma,
     song_key,
 )
 from recognition import SHAZAM_SKIPPED, SHAZAM_UNAVAILABLE

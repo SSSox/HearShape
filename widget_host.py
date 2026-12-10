@@ -15,7 +15,6 @@ import glob
 import json
 import os
 from pathlib import Path
-import sys
 
 
 # Win32 constants
@@ -132,10 +131,6 @@ class PAINTSTRUCT(Structure):
         ("fIncUpdate", wintypes.BOOL),
         ("rgbReserved", ctypes.c_ubyte * 32),
     ]
-
-
-class COREWEBVIEW2_COLOR(Structure):
-    _fields_ = [("A", ctypes.c_ubyte), ("R", ctypes.c_ubyte), ("G", ctypes.c_ubyte), ("B", ctypes.c_ubyte)]
 
 
 class WNDCLASSEXW(Structure):
@@ -265,22 +260,6 @@ def find_webview2_dll() -> Path | None:
         return None
     candidates.sort(key=lambda p: p.parent.parent.parent.name)
     return candidates[-1]
-
-
-def _get_monitor_work_rects(user32) -> list[tuple[int, int, int, int]]:
-    rects: list[tuple[int, int, int, int]] = []
-    cb_type = WINFUNCTYPE(wintypes.BOOL, wintypes.HMONITOR, wintypes.HDC, POINTER(wintypes.RECT), wintypes.LPARAM)
-
-    @cb_type
-    def _enum(hmon, _hdc, _lprect, _lparam):
-        info = MONITORINFO(cbSize=sizeof(MONITORINFO))
-        if user32.GetMonitorInfoW(hmon, byref(info)):
-            r = info.rcWork
-            rects.append((r.left, r.top, r.right, r.bottom))
-        return True
-
-    user32.EnumDisplayMonitors(None, None, _enum, 0)
-    return rects or [(0, 0, 1920, 1080)]
 
 
 def _snap_rect_to_work(x: int, y: int, w: int, h: int, work: tuple[int, int, int, int], margin: int = 24) -> tuple[int, int]:
