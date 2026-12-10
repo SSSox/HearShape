@@ -22,6 +22,7 @@ log = get_logger("recognition")
 SHAZAM_WINDOW_SEC = 40.0            # Sliding window for proactive 429 prevention
 SHAZAM_MAX_IN_WINDOW = 5            # Shared by both hosts: the limit looks per IP (429 after 6 reqs / 37 s)
 SHAZAM_RATE_LIMIT_BASE = 60.0       # Initial cooldown after a 429 (after 30 s the next request was refused again)
+SHAZAM_RETRY_AFTER_CAP = 900.0      # A longer Retry-After from the server is not believed: nothing but a restart would lift it
 SHAZAM_HOSTS = ("amp.shazam.com", "cdn.shazam.com")
 SHAZAM_COUNTRIES = ("GB", "US", "DE", "NL", "CA", "AU", "FR", "JP")
 
@@ -187,7 +188,7 @@ class ShazamHTTPClient(HTTPClientInterface):
                     ra = retry_after_seconds(response.headers.get("Retry-After"))
                     count = self._host_429_count.get(host, 0) + 1
                     self._host_429_count[host] = count
-                    host_wait = max(ra or 0.0, min(300.0, SHAZAM_RATE_LIMIT_BASE * (2 ** min(count - 1, 3))))
+                    host_wait = max(min(ra or 0.0, SHAZAM_RETRY_AFTER_CAP), min(300.0, SHAZAM_RATE_LIMIT_BASE * (2 ** min(count - 1, 3))))
                     self._host_pause_until[host] = time.monotonic() + host_wait
                     log.debug(
                         "Shazam host %s returned HTTP 429 (retry_after=%s, host_wait=%.0fs)",
