@@ -20,6 +20,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import app as app_module
 from audio_ontology import map_audioset_label
 from enrichment import MetadataEnricher
+import local_catalog
 from local_catalog import LocalCatalog
 from logging_setup import RingBufferHandler
 from shazam_client import SHAZAM_RETRY_AFTER_CAP, ShazamHTTPClient, ShazamRateLimited
@@ -134,3 +135,144 @@ class LibraryScanTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class MelodySearchRegistryTests(unittest.TestCase):
+    def test_a_finished_search_does_not_unregister_a_newer_one_with_the_same_id(self):
+        import melody_routes
+
+        old_task, new_task = object(), object()
+        active = {"same": {"task": new_task}}
+
+        melody_routes._forget_search(active, "same", old_task)
+        self.assertIn("same", active, "the newer search must stay cancellable")
+        melody_routes._forget_search(active, "same", new_task)
+        self.assertEqual(active, {})
+        melody_routes._forget_search(active, "", None)
+
+
+class ModelDownloadTests(unittest.TestCase):
+    def test_cancelling_stops_the_download_instead_of_trying_the_next_mirror(self):
+        import model_manager
+
+        cancel = threading.Event()
+        asked = []
+
+        class Reply:
+            status = 200
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+            def read(self, size):
+                cancel.set()
+                return b"x" * 1024
+
+        def urlopen(request, timeout=0):
+            asked.append(request.full_url)
+            return Reply()
+
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(model_manager.urllib.request, "urlopen", urlopen):
+            dest = Path(tmp) / "model.onnx"
+            done = model_manager._download_file(("http://one.invalid/m", "http://two.invalid/m"), dest, 1, cancel=cancel)
+
+            self.assertFalse(done)
+            self.assertEqual(asked, ["http://one.invalid/m"])
+            self.assertEqual(list(Path(tmp).iterdir()), [], "no partial file is left behind")
+
+
+class LearnedCacheRecordTests(unittest.TestCase):
+    def test_one_malformed_record_is_skipped_whole_and_the_rest_still_load(self):
+        good = {"title": "Good", "artist": "Band", "landmarks": [[1, 2, 3, 4], [1, 2, 4, 9]]}
+        bad = {"title": "Bad", "artist": "Band", "landmarks": [[1, 2, 3, 4], [1, "x", 3, 5]]}
+        with tempfile.TemporaryDirectory() as tmp:
+            cache = Path(tmp) / "learned_catalog.json.gz"
+            cache.write_bytes(gzip.compress(json.dumps({"version": local_catalog.CACHE_VERSION, "tracks": [bad, good]}).encode()))
+
+            catalog = LocalCatalog(None, cache_path=cache)
+
+            self.assertEqual([track["title"] for track in catalog.tracks if track.get("learned")], ["Good"])
+            self.assertEqual(catalog.learned_count, 1)
+
+
+class SmtcVerificationCacheTests(unittest.IsolatedAsyncioTestCase):
+    async def test_a_track_is_checked_again_after_the_catalogs_were_on_pause(self):
+        from recognition import Recognition
+
+        info = SimpleNamespace(
+            status="Playing", is_clean_track=True, identity=("a", "b", "c"), needs_verification=True,
+            title="Song", artist="Band", album="", duration=0, position=0, app_label="Player",
+        )
+        paused = [True]
+        calls = []
+
+        async def enrich(title, artist, verify_only=False):
+            calls.append(title)
+            return None
+
+        rec = Recognition.__new__(Recognition)
+        rec.mode, rec.offline = "auto", False
+        rec.media_watcher = SimpleNamespace(current_media=lambda: info)
+        rec.enricher = SimpleNamespace(enrich=enrich, catalogs_paused=lambda: paused[0])
+        rec._last_smtc_verified = {}
+        lookup = rec._try_smtc
+
+        await lookup()
+        await lookup()
+        self.assertEqual(len(calls), 2, "a paused catalog is not an answer")
+        paused[0] = False
+        await lookup()
+        await lookup()
+        self.assertEqual(len(calls), 3, "a real 'not found' is remembered")
+
+
+class YamnetWorkerTimeoutTests(unittest.TestCase):
+    def test_a_worker_that_stops_answering_is_dropped_instead_of_blocking(self):
+        import audio_classifier
+        import numpy as np
+
+        killed = threading.Event()
+
+        class Pipe:
+            def readline(self):
+                killed.wait(5)
+                return ""
+
+            def write(self, text):
+                return len(text)
+
+            def flush(self):
+                pass
+
+            def close(self):
+                pass
+
+        class Proc:
+            stdin = stdout = Pipe()
+            stderr = None
+
+            def poll(self):
+                return 1 if killed.is_set() else None
+
+            def kill(self):
+                killed.set()
+
+            terminate = kill
+
+            def wait(self, timeout=None):
+                return 1
+
+        backend = audio_classifier.YamnetOnnxBackend.__new__(audio_classifier.YamnetOnnxBackend)
+        backend._lock = threading.Lock()
+        backend._mode, backend._worker, backend._session = "subprocess", Proc(), None
+        backend._class_names = ["Music"]
+        with mock.patch.object(audio_classifier, "YAMNET_REPLY_TIMEOUT", 0.2):
+            started = time.monotonic()
+            result = backend.infer_top(np.zeros(16000, dtype=np.float32))
+
+        self.assertEqual(result, [])
+        self.assertLess(time.monotonic() - started, 3)
+        self.assertEqual(backend._mode, "unavailable")
