@@ -6,6 +6,10 @@ on:
   pull_request:
     branches: [main]
 
+# The jobs only read the repository and pass build artifacts to each other.
+permissions:
+  contents: read
+
 jobs:
   rust-dsp:
     runs-on: windows-latest
