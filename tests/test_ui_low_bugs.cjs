@@ -76,3 +76,84 @@ test('a theme copy or a closed preview leaves no unseen draft behind', () => {
   controls.dropCleanDraft();
   assert.notEqual(controls.obsDraft, null);
 });
+
+test('R starts recognition only as a plain key press outside fields and the wizard', () => {
+  const body = { classList: { contains: (name) => name === 'wizard-open' && body.wizard } };
+  const isHotkey = new Function('document', `${slice(app, '  function isIdentifyHotkey(e)', '  document.addEventListener')}
+    return isIdentifyHotkey;`)({ body });
+  const page = { closest: () => null };
+  const field = { closest: () => ({}) };
+  assert.equal(isHotkey({ key: 'r', target: page }), true);
+  assert.equal(isHotkey({ key: 'К', target: page }), true);
+  assert.equal(isHotkey({ key: 'r', ctrlKey: true, target: page }), false, 'Ctrl+R reloads the page');
+  assert.equal(isHotkey({ key: 'r', repeat: true, target: page }), false, 'a held key');
+  assert.equal(isHotkey({ key: 'r', target: field }), false, 'typing in a field');
+  body.wizard = true;
+  assert.equal(isHotkey({ key: 'r', target: page }), false, 'the setup wizard is open');
+});
+
+test('a file dropped beside the drop zone is not opened by the browser', () => {
+  const block = new Function(`${slice(app, '  function blockStrayFileDrop(e)', '  window.addEventListener')}
+    return blockStrayFileDrop;`)();
+  const drop = (types, target) => {
+    const event = { dataTransfer: { types }, target, prevented: false, preventDefault() { this.prevented = true; } };
+    block(event);
+    return event.prevented;
+  };
+  assert.equal(drop(['Files'], { closest: () => null }), true);
+  assert.equal(drop(['text/plain'], { closest: () => null }), false, 'dragged text keeps working');
+  assert.equal(drop(['Files'], { closest: () => ({}) }), false, 'a file input takes the file itself');
+});
+
+test('settings that failed to save are sent again instead of being dropped', async () => {
+  const controls = read('visual-controls.js');
+  const timers = [];
+  const posted = [];
+  let online = false;
+  const fetch = async (url, options) => {
+    if (!options) return { ok: true, json: async () => ({}) };
+    if (!online) throw new Error('offline');
+    posted.push(JSON.parse(options.body));
+    return { ok: true, json: async () => ({ visual: { fps: 30 } }) };
+  };
+  const save = new Function('fetch', 'setTimeout', 'clearTimeout', 'rebase', 'SAVE_RETRY_MS', 'SAVE_RETRY_LIMIT',
+    `return { ${slice(controls, '    async save() {', '\n  }\n')} }.save;`)(
+    fetch, (fn) => { timers.push(fn); return timers.length; }, () => {}, (a, b, c) => c, 3000, 5);
+  const self = {
+    save, pending: { visual: { fps: 30 } }, version: 1, synced: null, config: {}, saving: false,
+    visualizer: { syncVisualState() {} }, refresh() {}, apply() {}, setStatusText() {},
+  };
+  await self.save();
+  assert.deepEqual(self.pending, { visual: { fps: 30 } }, 'the failed group is still waiting');
+  assert.equal(timers.length, 1, 'one delayed retry, not a tight loop');
+  online = true;
+  await timers[0]();
+  assert.deepEqual(posted, [{ visual: { fps: 30 } }]);
+  assert.deepEqual(self.pending, {});
+});
+
+test('the setup wizard cannot be dismissed while it is saving', () => {
+  const wizard = read('wizard.js');
+  const close = new Function('document', 'fetch',
+    `return { ${slice(wizard, '    close({ cancelled = false } = {}) {', '    async applyAndFinish')} }.close;`)(
+    { body: { classList: { remove() {} } } }, async () => ({}));
+  const self = { close, isOpen: true, saving: true, el: { hidden: false } };
+  self.close({ cancelled: true });
+  assert.equal(self.isOpen, true);
+  self.saving = false;
+  self.close({ cancelled: true });
+  assert.equal(self.isOpen, false);
+});
+
+test('overlay keys: Escape in a field does not close the widget, the Russian layout toggles editing', () => {
+  const overlay = read('overlay.js');
+  const keys = new Function(`${slice(overlay, '  function inField(event)', '  function toggleEditOnKey')}
+    return { inField, isEditHotkey };`)();
+  const page = { closest: () => null };
+  const field = { closest: () => ({}) };
+  assert.equal(keys.isEditHotkey({ key: 'у', target: page }), true);
+  assert.equal(keys.isEditHotkey({ key: 'e', target: field }), false);
+  assert.equal(keys.isEditHotkey({ key: 'e', ctrlKey: true, target: page }), false);
+  assert.match(overlay, /event\.key==='Escape'\)\{\s*if\(inField\(event\)\)\{event\.target\.blur\(\);return;\}/);
+  assert.equal((overlay.match(/addEventListener\('keydown',toggleEditOnKey\)/g) || []).length, 2);
+});
