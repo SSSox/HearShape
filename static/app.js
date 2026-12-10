@@ -2878,9 +2878,7 @@
       endSec = checked.endSec;
     }
     const btn = byId('melodyRunBufferBtn');
-    const rangeBtn = byId('melodyRunBufferRangeBtn');
     if (btn) btn.disabled = true;
-    if (rangeBtn) rangeBtn.disabled = true;
     const hint = (byId('melodyHintInput')?.value || '').trim();
     const localOnly = Boolean(byId('melodyLocalOnlyCheck')?.checked);
     cancelActiveMelodySearch();
