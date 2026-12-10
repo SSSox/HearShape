@@ -490,7 +490,7 @@
       for (const [id, btn] of this.testButtons) {
         const on = id === presetId;
         btn.setAttribute('aria-pressed', String(on));
-        btn.classList.toggle('primary', on);
+        btn.classList.toggle('is-on', on);
       }
       if (!this.timer) {
         this.timer = setInterval(() => this._tickTest(), 33);
@@ -504,7 +504,7 @@
       if (this.timer) { clearInterval(this.timer); this.timer = null; }
       for (const btn of this.testButtons.values()) {
         btn.setAttribute('aria-pressed', 'false');
-        btn.classList.remove('primary');
+        btn.classList.remove('is-on');
       }
       if (this.compareBefore) {
         this.compareBefore = false;
@@ -532,7 +532,7 @@
     _syncCompareUi() {
       if (!this.beforeAfterBtn) return;
       this.beforeAfterBtn.setAttribute('aria-pressed', String(this.compareBefore));
-      this.beforeAfterBtn.classList.toggle('primary', this.compareBefore);
+      this.beforeAfterBtn.classList.toggle('is-on', this.compareBefore);
       this.beforeAfterBtn.textContent = this.compareBefore ? 'До / После: ДО (исходные)' : 'До / После: ПОСЛЕ (текущие)';
     }
 
@@ -613,7 +613,7 @@
       if (!this.soloBtn) return;
       const active = this.soloLayer === this.selectedLayer;
       this.soloBtn.setAttribute('aria-pressed', String(active));
-      this.soloBtn.classList.toggle('primary', active);
+      this.soloBtn.classList.toggle('is-on', active);
       const meta = LAYER_META.find(([id]) => id === this.selectedLayer);
       this.soloBtn.textContent = active ? `Соло: только ${meta?.[1] || this.selectedLayer} (выкл)` : `Соло слоя «${meta?.[1] || this.selectedLayer}»`;
     }
@@ -706,7 +706,7 @@
       if (this.seedLabel) this.seedLabel.textContent = `Зерно: ${v.randomSeed || 42137}`;
       for (const [id, btn] of this.layerTabBtns || []) {
         const active = id === this.selectedLayer;
-        btn.classList.toggle('primary', active);
+        btn.classList.toggle('is-on', active);
         btn.setAttribute('aria-pressed', String(active));
       }
       this._syncSoloBtn();

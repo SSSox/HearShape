@@ -113,6 +113,23 @@
     if (text) element.textContent = text;
     return element;
   };
+  const icon = paths => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
+  const ICONS = {
+    undo: icon('<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>'),
+    redo: icon('<path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/>'),
+    minus: icon('<path d="M5 12h14"/>'),
+    plus: icon('<path d="M12 5v14M5 12h14"/>'),
+    'align-left': icon('<path d="M4 3v18"/><rect x="8" y="6" width="12" height="4" rx="1"/><rect x="8" y="14" width="7" height="4" rx="1"/>'),
+    'align-center-x': icon('<path d="M12 3v18"/><rect x="5" y="6" width="14" height="4" rx="1"/><rect x="8" y="14" width="8" height="4" rx="1"/>'),
+    'align-right': icon('<path d="M20 3v18"/><rect x="4" y="6" width="12" height="4" rx="1"/><rect x="9" y="14" width="7" height="4" rx="1"/>'),
+    'align-top': icon('<path d="M3 4h18"/><rect x="6" y="8" width="4" height="12" rx="1"/><rect x="14" y="8" width="4" height="7" rx="1"/>'),
+    'align-center-y': icon('<path d="M3 12h18"/><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="8" width="4" height="8" rx="1"/>'),
+    'align-bottom': icon('<path d="M3 20h18"/><rect x="6" y="4" width="4" height="12" rx="1"/><rect x="14" y="9" width="4" height="7" rx="1"/>'),
+  };
+  const ALIGN_BUTTONS = [
+    ['left', 'align-left', 'По левому краю'], ['center-x', 'align-center-x', 'Центр X'], ['right', 'align-right', 'По правому краю'],
+    ['top', 'align-top', 'По верхнему краю'], ['center-y', 'align-center-y', 'Центр Y'], ['bottom', 'align-bottom', 'По нижнему краю'],
+  ];
   const tr = (key, vars, fallback) => (window.HearShapeI18n ? window.HearShapeI18n.t(key, vars) : (fallback || key));
 
   const isMap = (value) => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
@@ -845,6 +862,15 @@
       return button;
     }
 
+    // Icon-only button: the label is its tooltip and its name for screen readers.
+    iconButton(name, label, action) {
+      const button = this.button('', action, 'icon-btn');
+      button.innerHTML = ICONS[name];
+      button.title = label;
+      button.setAttribute('aria-label', label);
+      return button;
+    }
+
     field(parent, group, key, label, type, extra, opts = {}) {
       const row = make('label', 'visual-field');
       if (opts?.proOnly) row.setAttribute('data-pro-only', '1');
@@ -1449,8 +1475,7 @@
       const zoomGroup = make('div', 'studio-zoom-group');
       zoomGroup.hidden = true;
       this.zoomGroup = zoomGroup;
-      const zoomOutBtn = this.button('−', () => this.stepPreviewZoom(-1));
-      zoomOutBtn.title = 'Уменьшить окно редактора';
+      const zoomOutBtn = this.iconButton('minus', 'Уменьшить окно редактора', () => this.stepPreviewZoom(-1));
       const zoomBtn = this.button(tr('obs.zoom_fit', null, 'Масштаб: Вписать'), () => this.togglePreviewZoom());
       this.zoomButton = zoomBtn;
       zoomBtn.hidden = true;
@@ -1460,12 +1485,11 @@
       zoomSel.setAttribute('aria-label', 'Масштаб окна редактора');
       zoomSel.addEventListener('change', () => this.setPreviewZoom(zoomSel.value));
       this.zoomSelect = zoomSel;
-      const zoomInBtn = this.button('+', () => this.stepPreviewZoom(1));
-      zoomInBtn.title = 'Увеличить окно редактора';
+      const zoomInBtn = this.iconButton('plus', 'Увеличить окно редактора', () => this.stepPreviewZoom(1));
       const tallBtn = this.button('Окно: Авто', () => {
         this.previewTall = !this.previewTall;
         tallBtn.setAttribute('aria-pressed', String(this.previewTall));
-        tallBtn.classList.toggle('primary', this.previewTall);
+        tallBtn.classList.toggle('is-on', this.previewTall);
         tallBtn.textContent = this.previewTall ? 'Окно: Большое' : 'Окно: Авто';
         this.preview?.classList.toggle('is-tall', this.previewTall);
         this.updatePreviewSize();
@@ -1493,19 +1517,14 @@
       this.studioPinnedHead.hidden = true;
       this.studioTopBar = make('div', 'studio-top-bar');
       this.studioContextPill = make('span', 'studio-context-pill', tr('obs.studio.live_short', null, 'OBS · активная'));
-      this.studioUndoBtn = this.button('↶ Ctrl+Z', () => this.sendStudioCmd({ cmd: 'undo' }));
-      this.studioRedoBtn = this.button('↷ Ctrl+Y', () => this.sendStudioCmd({ cmd: 'redo' }));
+      this.studioUndoBtn = this.iconButton('undo', 'Отменить действие (Ctrl+Z)', () => this.sendStudioCmd({ cmd: 'undo' }));
+      this.studioRedoBtn = this.iconButton('redo', 'Повторить (Ctrl+Y)', () => this.sendStudioCmd({ cmd: 'redo' }));
       this.studioUndoBtn.disabled = true;
       this.studioRedoBtn.disabled = true;
       this.studioGridControls = make('div', 'studio-grid-group');
       this.studioAlignGroup = make('div', 'studio-align-group');
-      for (const [am, lbl, tip] of [
-        ['left', '⇤', 'По левому краю'], ['center-x', '↔', 'Центр X'], ['right', '⇥', 'По правому краю'],
-        ['top', '↑', 'По верхнему краю'], ['center-y', '↕', 'Центр Y'], ['bottom', '↓', 'По нижнему краю'],
-      ]) {
-        const ab = this.button(lbl, () => this.sendStudioCmd({ cmd: 'align', mode: am }));
-        ab.title = tip;
-        this.studioAlignGroup.append(ab);
+      for (const [mode, name, tip] of ALIGN_BUTTONS) {
+        this.studioAlignGroup.append(this.iconButton(name, tip, () => this.sendStudioCmd({ cmd: 'align', mode })));
       }
       this.studioTopBar.append(this.studioContextPill, this.studioUndoBtn, this.studioRedoBtn, this.studioAlignGroup, this.studioGridControls);
 
@@ -1526,9 +1545,9 @@
       const setMobileDrawer = name => {
         const next = this.studioWorkspace.dataset.mobileDrawer === name ? 'none' : name;
         this.studioWorkspace.dataset.mobileDrawer = next;
-        this.mobileLayersBtn?.classList.toggle('primary', next === 'layers');
+        this.mobileLayersBtn?.classList.toggle('is-on', next === 'layers');
         this.mobileLayersBtn?.setAttribute('aria-expanded', String(next === 'layers'));
-        this.mobilePropsBtn?.classList.toggle('primary', next === 'props');
+        this.mobilePropsBtn?.classList.toggle('is-on', next === 'props');
         this.mobilePropsBtn?.setAttribute('aria-expanded', String(next === 'props'));
       };
       this.mobileLayersBtn = this.button(tr('obs.studio.layers', null, 'Слои'), () => setMobileDrawer('layers'));
@@ -1819,24 +1838,24 @@
       this.widgetDemoBtn = this.button('Сигнал виджета: Демо', () => {
         this.widgetStudioDemo = !this.widgetStudioDemo;
         this.widgetDemoBtn.setAttribute('aria-pressed', String(this.widgetStudioDemo));
-        this.widgetDemoBtn.classList.toggle('primary', this.widgetStudioDemo);
+        this.widgetDemoBtn.classList.toggle('is-on', this.widgetStudioDemo);
         this.widgetDemoBtn.textContent = this.widgetStudioDemo ? 'Сигнал виджета: Демо' : 'Сигнал виджета: Живой';
         const wf = this.widgetPreview?.querySelector('iframe');
         if (wf?.contentWindow) wf.contentWindow.postMessage({ type: 'hearshape-demo', enabled: this.widgetStudioDemo }, location.origin);
       });
       this.widgetDemoBtn.setAttribute('aria-pressed', 'true');
-      this.widgetDemoBtn.classList.add('primary');
+      this.widgetDemoBtn.classList.add('is-on');
       this.widgetDemoBtn.hidden = true;
       this.widgetZoomGroup = make('div', 'studio-zoom-group');
       this.widgetZoomGroup.hidden = true;
-      const wZoomOut = this.button('−', () => this.stepWidgetPreviewZoom(-1));
+      const wZoomOut = this.iconButton('minus', 'Уменьшить окно редактора', () => this.stepWidgetPreviewZoom(-1));
       const wZoomSel = make('select', 'ctrl-select studio-step-sel');
       setOptions(wZoomSel, ZOOM_PRESET_OPTIONS);
       wZoomSel.value = 'fit';
       wZoomSel.setAttribute('aria-label', 'Масштаб редактора виджета');
       wZoomSel.addEventListener('change', () => this.setWidgetPreviewZoom(wZoomSel.value));
       this.widgetZoomSelect = wZoomSel;
-      const wZoomIn = this.button('+', () => this.stepWidgetPreviewZoom(1));
+      const wZoomIn = this.iconButton('plus', 'Увеличить окно редактора', () => this.stepWidgetPreviewZoom(1));
       this.widgetZoomGroup.append(wZoomOut, wZoomSel, wZoomIn);
       widgetStudioActions.append(this.widgetEditorBtn, this.widgetDemoBtn, this.widgetZoomGroup);
       widgetCard.append(widgetStudioActions);
@@ -1845,18 +1864,13 @@
       this.widgetStudioWrap.hidden = true;
       this.widgetStudioTopBar = make('div', 'studio-top-bar');
       const wStudioPill = make('span', 'studio-context-pill', 'Виджет · редактор');
-      this.widgetUndoBtn = this.button('↶ Ctrl+Z', () => this.sendWidgetStudioCmd({ cmd: 'undo' }));
-      this.widgetRedoBtn = this.button('↷ Ctrl+Y', () => this.sendWidgetStudioCmd({ cmd: 'redo' }));
+      this.widgetUndoBtn = this.iconButton('undo', 'Отменить действие (Ctrl+Z)', () => this.sendWidgetStudioCmd({ cmd: 'undo' }));
+      this.widgetRedoBtn = this.iconButton('redo', 'Повторить (Ctrl+Y)', () => this.sendWidgetStudioCmd({ cmd: 'redo' }));
       this.widgetUndoBtn.disabled = true;
       this.widgetRedoBtn.disabled = true;
       this.widgetAlignGroup = make('div', 'studio-align-group');
-      for (const [am, lbl, tip] of [
-        ['left', '⇤', 'По левому краю'], ['center-x', '↔', 'Центр X'], ['right', '⇥', 'По правому краю'],
-        ['top', '↑', 'По верхнему краю'], ['center-y', '↕', 'Центр Y'], ['bottom', '↓', 'По нижнему краю'],
-      ]) {
-        const ab = this.button(lbl, () => this.sendWidgetStudioCmd({ cmd: 'align', mode: am }));
-        ab.title = tip;
-        this.widgetAlignGroup.append(ab);
+      for (const [mode, name, tip] of ALIGN_BUTTONS) {
+        this.widgetAlignGroup.append(this.iconButton(name, tip, () => this.sendWidgetStudioCmd({ cmd: 'align', mode })));
       }
       this.widgetGridControls = make('div', 'studio-grid-group');
       this.widgetStudioTopBar.append(wStudioPill, this.widgetUndoBtn, this.widgetRedoBtn, this.widgetAlignGroup, this.widgetGridControls);
@@ -2070,7 +2084,7 @@
 
       // Quick OBS layout pills highlight
       for (const btn of this.quickModeBtns || []) {
-        btn.classList.toggle('primary', btn.dataset.modeId === o.mode);
+        btn.classList.toggle('is-on', btn.dataset.modeId === o.mode);
       }
 
       // Widget conditional controls
@@ -2169,7 +2183,7 @@
       if (this.closeWidgetBtn) this.closeWidgetBtn.hidden = !this.widgetOpen;
       if (this.moveWidgetBtn) this.moveWidgetBtn.disabled = !this.widgetOpen;
       if (this.recoverControlBtn) {
-        this.recoverControlBtn.classList.toggle('primary', ct);
+        this.recoverControlBtn.classList.toggle('is-on', ct);
         this.recoverControlBtn.disabled = !ct && !this.widgetOpen;
         this.recoverControlBtn.title = ct
           ? 'Отключить пропуск кликов и вернуть управление мышью'
@@ -2238,7 +2252,7 @@
     toggleDemoScene() {
       this.demoActive = !this.demoActive;
       this.demoButton?.setAttribute('aria-pressed', String(this.demoActive));
-      this.demoButton?.classList.toggle('primary', this.demoActive);
+      this.demoButton?.classList.toggle('is-on', this.demoActive);
       if (this.demoButton) this.demoButton.textContent = this.demoActive ? tr('obs.signal_demo', null, 'Сигнал: Демо') : tr('obs.signal_live', null, 'Сигнал: Живой');
       if (this.demoActive && this.preview.hidden && this.previewButton) {
         this.togglePreview(this.previewButton, this.editActive);
@@ -2290,7 +2304,7 @@
       const gridNodes = gridToggleDefs.map(([k, lbl]) => {
         const b = this.button(lbl, () => this.sendStudioCmd({ cmd: 'editor-opt', key: k, val: !model[k] }));
         b.setAttribute('aria-pressed', String(Boolean(model[k] ?? true)));
-        b.classList.toggle('primary', Boolean(model[k] ?? true));
+        b.classList.toggle('is-on', Boolean(model[k] ?? true));
         return b;
       });
       const stepSel = make('select', 'ctrl-select studio-step-sel');
@@ -2480,17 +2494,19 @@
       // Alignment & vertical alignment quick buttons
       const alignRow = make('div', 'studio-btn-strip');
       const alignBtns = [];
-      for (const [val, lbl, tip] of [['auto', 'Авто', 'Авто'], ['left', '⇤', 'По левому'], ['center', '↔', 'По центру'], ['right', '⇥', 'По правому']]) {
+      for (const [val, lbl, tip, ico] of [['auto', 'Авто', 'Авто'], ['left', '', 'По левому', 'align-left'], ['center', '', 'По центру', 'align-center-x'], ['right', '', 'По правому', 'align-right']]) {
         const b = this.button(lbl, () => onPatch({ textAlign: val }), 'studio-mini-pill');
         b.title = tip;
+        if (ico) { b.innerHTML = ICONS[ico]; b.classList.add('icon-btn'); b.setAttribute('aria-label', tip); }
         b.dataset.val = val;
         alignBtns.push(b);
         alignRow.append(b);
       }
       const valignBtns = [];
-      for (const [val, lbl, tip] of [['start', '↑', 'Сверху'], ['center', '↕', 'По центру'], ['end', '↓', 'Снизу']]) {
+      for (const [val, lbl, tip, ico] of [['start', '', 'Сверху', 'align-top'], ['center', '', 'По центру', 'align-center-y'], ['end', '', 'Снизу', 'align-bottom']]) {
         const b = this.button(lbl, () => onPatch({ textValign: val }), 'studio-mini-pill');
         b.title = tip;
+        if (ico) { b.innerHTML = ICONS[ico]; b.classList.add('icon-btn'); b.setAttribute('aria-label', tip); }
         b.dataset.val = val;
         valignBtns.push(b);
         alignRow.append(b);
@@ -2549,18 +2565,18 @@
         for (const b of alignBtns) {
           const on = b.dataset.val === curAlign;
           b.setAttribute('aria-pressed', String(on));
-          b.classList.toggle('primary', on);
+          b.classList.toggle('is-on', on);
         }
         const curValign = latestModel.textValign || 'center';
         for (const b of valignBtns) {
           const on = b.dataset.val === curValign;
           b.setAttribute('aria-pressed', String(on));
-          b.classList.toggle('primary', on);
+          b.classList.toggle('is-on', on);
         }
         for (const [k, b] of toggleBtns) {
           const on = Boolean(latestModel[k]);
           b.setAttribute('aria-pressed', String(on));
-          b.classList.toggle('primary', on);
+          b.classList.toggle('is-on', on);
         }
         for (const [k, c] of Object.entries(ctrls)) {
           if (document.activeElement === c.el) continue;
@@ -2636,7 +2652,7 @@
     togglePreviewEditor() {
       this.editActive = !this.editActive;
       this.editorButton?.setAttribute('aria-pressed', String(this.editActive));
-      this.editorButton?.classList.toggle('primary', this.editActive);
+      this.editorButton?.classList.toggle('is-on', this.editActive);
       if (this.preview.hidden && this.editActive && this.previewButton) {
         // Opens preview keeping current demoActive state intact!
         this.togglePreview(this.previewButton, true);
@@ -2674,7 +2690,7 @@
       if (this.zoomGroup) this.zoomGroup.hidden = true;
       this.previewButton?.setAttribute('aria-expanded', 'false');
       this.editorButton?.setAttribute('aria-pressed', 'false');
-      this.editorButton?.classList.remove('primary');
+      this.editorButton?.classList.remove('is-on');
       this.renderStudioControls();
       this.renderPreviewHint();
     }
@@ -2722,7 +2738,7 @@
       if (this.zoomGroup) this.zoomGroup.hidden = false;
       button.setAttribute('aria-expanded', 'true');
       this.editorButton?.setAttribute('aria-pressed', String(this.editActive));
-      this.editorButton?.classList.toggle('primary', this.editActive);
+      this.editorButton?.classList.toggle('is-on', this.editActive);
       const stage = make('div', 'preview-zoom-stage');
       const view = make('iframe');
       view.title = 'Предпросмотр OBS Overlay';
@@ -2816,7 +2832,7 @@
       this.widgetStudioOpen = false;
       this._widgetStudioInspector = null;
       this.widgetEditorBtn?.setAttribute('aria-pressed', 'false');
-      this.widgetEditorBtn?.classList.remove('primary');
+      this.widgetEditorBtn?.classList.remove('is-on');
       if (!this.editActive) this.syncStudioWide(false);
     }
 
@@ -2835,7 +2851,7 @@
       if (this.widgetDemoBtn) this.widgetDemoBtn.hidden = false;
       if (this.widgetZoomGroup) this.widgetZoomGroup.hidden = false;
       this.widgetEditorBtn?.setAttribute('aria-pressed', 'true');
-      this.widgetEditorBtn?.classList.add('primary');
+      this.widgetEditorBtn?.classList.add('is-on');
       const stage = make('div', 'preview-zoom-stage');
       const view = make('iframe');
       view.title = 'Редактор размещения виджета';
@@ -2920,7 +2936,7 @@
       const gridNodes = gridToggleDefs.map(([k, lbl]) => {
         const b = this.button(lbl, () => this.sendWidgetStudioCmd({ cmd: 'editor-opt', key: k, val: !(o[k] ?? true) }));
         b.setAttribute('aria-pressed', String(Boolean(o[k] ?? true)));
-        b.classList.toggle('primary', Boolean(o[k] ?? true));
+        b.classList.toggle('is-on', Boolean(o[k] ?? true));
         return b;
       });
       const stepSel = make('select', 'ctrl-select studio-step-sel');
