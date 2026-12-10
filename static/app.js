@@ -3268,6 +3268,14 @@
     const file = e.dataTransfer?.files?.[0];
     if (file) recognizeUploadedFile(file);
   });
+  // A file dropped beside the drop zone would make the browser leave the page and open it.
+  function blockStrayFileDrop(e) {
+    if (!Array.from(e.dataTransfer?.types || []).includes('Files')) return;
+    if (e.target?.closest?.('input[type="file"]')) return;
+    e.preventDefault();
+  }
+  window.addEventListener('dragover', blockStrayFileDrop);
+  window.addEventListener('drop', blockStrayFileDrop);
 
   // R starts recognition. Ctrl+R, a held key, a text field and the setup wizard do not.
   function isIdentifyHotkey(e) {
