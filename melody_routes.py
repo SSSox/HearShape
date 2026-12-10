@@ -23,11 +23,11 @@ from logging_setup import get_logger
 from native_dsp import waveform_peaks_native
 from online_melody import recognize_hybrid_melody
 from session_store import (
+    RING_BUFFER_SECONDS,
     _collect_context_hints,
     effective_offline,
     _record_history,
     get_melody_snapshot_store,
-    is_local_host,
     is_same_origin,
     publish,
     verify_ui_session,
@@ -171,7 +171,8 @@ def build_melody_router(*, max_upload_bytes: int) -> APIRouter:
                 if isinstance(parsed, dict) and isinstance(parsed.get("seconds"), (int, float)):
                     requested = float(parsed["seconds"])
                     if math.isfinite(requested):
-                        seconds = min(60.0, max(2.0, requested))
+                        # The same limits as RollingAudioBuffer.get_recent, so the label names what was analysed.
+                        seconds = min(RING_BUFFER_SECONDS, max(4.0, requested))
         except (ValueError, TypeError, OverflowError):
             pass
 

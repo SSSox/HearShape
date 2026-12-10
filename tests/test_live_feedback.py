@@ -317,6 +317,31 @@ class StaleLookupTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(status, 200, body)
         self.assertIsNone(state.last_lookup)
 
+    async def test_the_label_names_the_stretch_that_was_really_analysed(self):
+        state = fastapi_app.state
+        asked = []
+        clip = (np.zeros(16000 * 6, dtype="<i2").tobytes(), 16000, 1)
+        recognizer = mock.Mock()
+        recognizer.recognize_file = mock.AsyncMock(return_value={"title": "KILLA", "artist": "YOASOBI"})
+        recognizer.last_file_block_reason = ""
+        ring = mock.Mock(get_recent=lambda seconds: asked.append(seconds) or clip)
+        with mock.patch.object(state, "recognizer", recognizer, create=True), \
+                mock.patch.object(state, "ring_buffer", ring, create=True), \
+                mock.patch.object(state, "last_lookup", None, create=True), \
+                mock.patch("melody_routes._record_history"), \
+                mock.patch.object(state, "privacy_mode", False, create=True):
+            status, body = await self._asgi_request(
+                "POST", "/api/retroactive",
+                headers=self._same_origin_headers() | {"content-type": "application/json"},
+                body=json.dumps({"seconds": 60}).encode(),
+            )
+            label = (state.last_lookup or {}).get("lookup_label", "")
+        self.assertEqual(status, 200, body)
+        # The buffer holds 32 s: a request for 60 must not be reported as 60.
+        self.assertEqual(asked, [32.0])
+        self.assertIn("32", label)
+        self.assertNotIn("60", label)
+
 
 if __name__ == "__main__":
     unittest.main()
