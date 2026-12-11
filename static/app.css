@@ -306,16 +306,18 @@
   .obs-pane .visual-field.is-check > input { order: -1; flex-shrink: 0; }
   .settings-groups { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px 24px; align-items: start; }
   .settings-group { display: grid; gap: 4px; min-width: 0; align-content: start; }
+  .visual-section-content > .settings-group + .settings-group,
+  .visual-section-content > .visual-grid + .settings-group { margin-top: 12px; }
   .settings-group-title { font-size: .75rem; font-weight: 600; color: var(--text-2); padding-bottom: 2px; }
   .settings-group-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; min-width: 0; }
   .preset-delete { margin-left: auto; }
   .overlay-status:not(:empty) { padding: 4px 0; color: var(--text-2); }
+  /* One scheme for every OBS section: label left, control right, at most two columns by window width. */
   @media (min-width: 720px) {
     .obs-pane { --obs-cols: 2; }
-    .settings-groups { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  }
-  @media (min-width: 1080px) {
-    .obs-pane { --obs-cols: 3; }
+    /* Columns fill top to bottom and balance by height, so a short group never leaves a hole beside a long one. */
+    .settings-groups { display: block; columns: 2; column-gap: 24px; }
+    .settings-groups > .settings-group { break-inside: avoid; margin-bottom: 16px; }
   }
   .quick-layout-row { display: flex; flex-wrap: wrap; gap: 6px; }
   .quick-pill { border-radius: var(--r-chip) !important; padding: 6px 12px !important; font-size: .75rem !important; }
@@ -816,6 +818,20 @@
     .studio-pinned-head .studio-head-publish-btn { display: none; }
     .studio-top-bar { padding: 4px; gap: 4px; }
     .studio-align-group, .studio-grid-group { padding-left: 0; border-left: 0; }
+    /* Narrow OBS editor bar on a 12-column grid: tools, two even rows of guides, grid step with tall canvas, then zoom.
+       The zoom list holds every level, so its - and + buttons are left out here. Only the bar that wraps its tools
+       in .studio-edit-tools; the widget editor bar keeps its own layout. */
+    .studio-top-bar:has(> .studio-edit-tools) { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); grid-auto-flow: row dense; align-items: center; }
+    .studio-top-bar:has(> .studio-edit-tools) :is(.studio-edit-tools, .studio-grid-group, .studio-zoom-group):not([hidden]) { display: contents; }
+    .studio-top-bar:has(> .studio-edit-tools) .studio-edit-tools > .ctrl-btn.icon-btn { grid-column: span 2; justify-self: start; }
+    .studio-top-bar:has(> .studio-edit-tools) .studio-edit-tools > .studio-align-group { grid-column: span 8; justify-content: flex-end; flex-wrap: nowrap; gap: 0; }
+    .studio-top-bar:has(> .studio-edit-tools) .studio-grid-group > .ctrl-btn { grid-column: span 4; width: 100%; justify-content: center; }
+    .studio-top-bar:has(> .studio-edit-tools) .studio-grid-group > .ctrl-btn:nth-of-type(n + 4) { grid-column: span 6; }
+    .studio-top-bar:has(> .studio-edit-tools) .studio-step-label { grid-column: 1 / span 6; margin-left: 0; gap: 6px; min-width: 0; }
+    .studio-top-bar:has(> .studio-edit-tools) .studio-zoom-group > .studio-bar-label { grid-column: 1 / span 3; }
+    .studio-top-bar:has(> .studio-edit-tools) .studio-zoom-group > .icon-btn { display: none; }
+    .studio-top-bar:has(> .studio-edit-tools) .studio-zoom-group > .studio-step-sel { grid-column: span 9; width: 100%; min-width: 0 !important; max-width: none !important; }
+    .studio-top-bar:has(> .studio-edit-tools) .studio-zoom-group > .ctrl-btn:not(.icon-btn) { grid-column: span 6; width: 100%; justify-content: center; white-space: nowrap; }
     .studio-canvas-col { width: 100%; padding: 0; min-width: 0; }
     .visual-preview { width: 100% !important; max-width: 100% !important; min-width: 0; }
     .studio-narrow-bar:not([hidden]) {

@@ -1731,7 +1731,7 @@
       obsEssential.append(sourceGroup, previewGroup, layoutGroup, this.makeProLinkRow(obsPane));
       obsPane.append(obsEssential);
 
-      // Text and typography: four groups, each a single list, so the order never depends on the panel width.
+      // Text and typography: four groups in two columns that balance by height (font + captions, colour + placement).
       const subgroup = (host, title, { proOnly = false } = {}) => {
         const box = make('div', 'settings-group');
         if (proOnly) box.setAttribute('data-pro-only', '1');
@@ -1753,6 +1753,13 @@
       this.field(fontList, 'overlay', 'artistScale', 'Размер исполнителя', 'range', [.4, 4.0], { proOnly: true });
       this.field(fontList, 'overlay', 'lineHeight', 'Межстрочный интервал', 'number', [.85, 2.2, .05], { proOnly: true });
       this.field(fontList, 'overlay', 'letterSpacing', 'Межбуквенный интервал', 'number', [-.12, .35, .005], { proOnly: true });
+      const captionList = subgroup(typoGroups, tr('obs.group.captions', null, 'Надписи'));
+      this.field(captionList, 'overlay', 'branding', 'Подпись', 'text');
+      this.field(captionList, 'overlay', 'message', 'Сообщение паузы / начала', 'text');
+      this.field(captionList, 'overlay', 'viewerLang', 'Язык подписей для зрителей OBS', 'select', [
+        ['inherit', 'Как в приложении'], ['ru', 'Русский'], ['en', 'English'],
+        ['ko', '한국어'], ['ja', '日本語'], ['zh-Hans', '简体中文'],
+      ]);
       const colorList = subgroup(typoGroups, tr('obs.group.color', null, 'Цвет и обводка'));
       this.field(colorList, 'overlay', 'text', 'Цвет заголовка', 'color');
       this.field(colorList, 'overlay', 'accent', 'Цвет исполнителя', 'color');
@@ -1768,13 +1775,6 @@
       this.field(placeList, 'overlay', 'textPadding', 'Внутренние поля (px)', 'number', [0, 32, 1], { proOnly: true });
       this.field(placeList, 'overlay', 'textAnimation', 'Появление трека', 'select', [
         ['rise', 'Сдвиг и затухание'], ['fade', 'Плавная смена'], ['letters', 'По буквам'], ['none', 'Мгновенно'],
-      ]);
-      const captionList = subgroup(typoGroups, tr('obs.group.captions', null, 'Надписи'));
-      this.field(captionList, 'overlay', 'branding', 'Подпись', 'text');
-      this.field(captionList, 'overlay', 'message', 'Сообщение паузы / начала', 'text');
-      this.field(captionList, 'overlay', 'viewerLang', 'Язык подписей для зрителей OBS', 'select', [
-        ['inherit', 'Как в приложении'], ['ru', 'Русский'], ['en', 'English'],
-        ['ko', '한국어'], ['ja', '日本語'], ['zh-Hans', '简体中文'],
       ]);
 
       // Output quality and how the composition is anchored (FPS and profile in Standard; the rest in Pro)
@@ -1821,9 +1821,14 @@
         ['showVersion', 'Версию', 'Показывать версию'],
         ['allowMelodyInObs', 'Совпадения по мелодии (версия неизвестна)', 'Показывать совпадения по мелодии в OBS (версия неизвестна)'],
       ]) this.field(metaGrid, 'overlay', key, label, 'checkbox', null, { proOnly: true, searchLabel: full });
-      const extraFlags = this.grid(designSec);
-      this.field(extraFlags, 'overlay', 'hideDetails', 'Скрыть подробности', 'checkbox', null, { proOnly: true });
-      this.field(extraFlags, 'overlay', 'showNcsParticles', 'Частицы в NCS Mode', 'checkbox', null, { proOnly: true });
+      // Not "show" items: one hides the details line, the other is about the sphere in NCS Mode.
+      const extraBox = make('div', 'settings-group');
+      extraBox.setAttribute('data-pro-only', '1');
+      extraBox.append(make('div', 'settings-group-title', tr('obs.group.extra', null, 'Дополнительно')));
+      const extraFlags = this.grid(extraBox);
+      designSec.append(extraBox);
+      this.field(extraFlags, 'overlay', 'hideDetails', 'Скрыть жанр, версию и эффекты', 'checkbox', null, { proOnly: true, searchLabel: 'Скрыть подробности' });
+      this.field(extraFlags, 'overlay', 'showNcsParticles', 'Частицы сферы в режиме NCS', 'checkbox', null, { proOnly: true, searchLabel: 'Частицы в NCS Mode' });
 
       // LRC: status, which track the file is for, the file itself, then the timing fix
       const lyricPanel = this.section(obsPane, tr('obs.sec.lrc', null, 'Синхронизированный текст LRC'), false);
@@ -1834,7 +1839,7 @@
         make('div', 'settings-group-title', tr('obs.lrc.track', null, 'Трек для файла')),
         make('p', 'visual-help', tr('obs.lrc.track_hint', null, 'Необязательно. Пустые поля берутся из тегов файла или из играющего трека.')),
       );
-      const lrcTrackRow = make('div', 'obs-size-row');
+      const lrcTrackRow = make('div', 'visual-grid');
       const textInput = (label) => {
         const row = make('label', 'visual-field');
         const input = make('input', 'visual-name');

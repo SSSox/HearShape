@@ -997,6 +997,8 @@
  "Скрыть подробности": "Hide details",
  "Показывать версию": "Show version",
  "Частицы в NCS Mode": "Particles in NCS Mode",
+ "Скрыть жанр, версию и эффекты": "Hide genre, version and effects",
+ "Частицы сферы в режиме NCS": "Sphere particles in NCS Mode",
  "Показывать совпадения по мелодии в OBS (версия неизвестна)": "Show melody matches in OBS (version unknown)",
  "Файл LRC": "LRC file",
  "Загрузить файл LRC": "Load LRC file",
