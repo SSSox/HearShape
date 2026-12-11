@@ -1288,7 +1288,7 @@
       const isFresh = seenHistoryKeys.size > 0 && !seenHistoryKeys.has(key);
       seenHistoryKeys.add(key);
       const isOpen = expandedHistoryKeys.has(key);
-      const rowSig = JSON.stringify([song, prefs.origin_detail, prefs.show_engine_tag, prefs.scene_detail, prefs.show_confidence]);
+      const rowSig = JSON.stringify([song, prefs.origin_detail, prefs.show_engine_tag, prefs.scene_detail, prefs.show_confidence, window.HearShapeI18n?.getLang?.() || '']);
 
       let item = existingByKey.get(key);
       if (!item) {

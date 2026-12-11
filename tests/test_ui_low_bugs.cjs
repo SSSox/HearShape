@@ -179,3 +179,11 @@ test('a history row is not a button, because it holds a checkbox and a button', 
   assert.match(app, /const mainRow = element\('div', 'history-main-row'\);\s*mainRow\.setAttribute\('role', 'button'\);\s*mainRow\.tabIndex = 0;/);
   assert.doesNotMatch(app, /element\('button', 'history-main-row'\)/);
 });
+
+test('a history row is redrawn when the interface language changes', () => {
+  const line = app.split('\n').find((l) => l.includes('const rowSig = '));
+  assert.ok(line, 'rowSig line');
+  const sigFor = (lang) => new Function('window', 'song', 'prefs', `${line.trim()} return rowSig;`)(
+    { HearShapeI18n: { getLang: () => lang } }, { title: 'Song', lookup_kind: 'retroactive' }, {});
+  assert.notEqual(sigFor('ru'), sigFor('en'));
+});
