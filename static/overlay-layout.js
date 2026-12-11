@@ -88,6 +88,7 @@
         node.dataset.label = itemLabels[id] || id;
       }
       this.installEditorBar();
+      this.installViewportControls();
       this.setEditable(this.editable, false);
       window.addEventListener?.('resize', () => this.clampPanelPosition());
       window.addEventListener?.('keydown', event => {
@@ -163,32 +164,200 @@
       if (!this.state) return;
       const ids = [...this.selectedIds].filter(id => this.items[id] && !this.items[id].hidden && !this.isLocked(id));
       if (!ids.length) return;
+      const vw = Math.max(1, window.innerWidth || 1000);
+      const vh = Math.max(1, window.innerHeight || 600);
+      const rects = Object.fromEntries(ids.map(id => [id, this._itemRect(id)]));
+      // One element aligns to the canvas; several align to the box around them.
+      const frame = ids.length === 1
+        ? { l: 0, t: 0, r: vw, b: vh }
+        : this._unionRect(ids.map(id => rects[id]));
       const nextPlacements = { ...(this.state.placements || {}) };
-      const getPos = id => ({ x: Number(nextPlacements[id]?.x || 0), y: Number(nextPlacements[id]?.y || 0) });
-      if (ids.length === 1) {
-        const id = ids[0];
-        const p = getPos(id);
-        if (mode === 'left') p.x = -35;
-        else if (mode === 'center-x') p.x = 0;
-        else if (mode === 'right') p.x = 35;
-        else if (mode === 'top') p.y = -35;
-        else if (mode === 'center-y') p.y = 0;
-        else if (mode === 'bottom') p.y = 35;
-        nextPlacements[id] = { x: clamp(p.x, -100, 100), y: clamp(p.y, -100, 100) };
-      } else {
-        const coords = ids.map(getPos);
-        const xs = coords.map(c => c.x);
-        const ys = coords.map(c => c.y);
-        const targetX = mode === 'left' ? Math.min(...xs) : mode === 'right' ? Math.max(...xs) : (Math.min(...xs) + Math.max(...xs)) / 2;
-        const targetY = mode === 'top' ? Math.min(...ys) : mode === 'bottom' ? Math.max(...ys) : (Math.min(...ys) + Math.max(...ys)) / 2;
-        ids.forEach((id, i) => {
-          const p = { ...coords[i] };
-          if (mode === 'left' || mode === 'center-x' || mode === 'right') p.x = Number(targetX.toFixed(1));
-          if (mode === 'top' || mode === 'center-y' || mode === 'bottom') p.y = Number(targetY.toFixed(1));
-          nextPlacements[id] = p;
-        });
+      for (const id of ids) {
+        const r = rects[id];
+        let dx = 0, dy = 0;
+        if (mode === 'left') dx = frame.l - r.l;
+        else if (mode === 'center-x') dx = (frame.l + frame.r) / 2 - (r.l + r.r) / 2;
+        else if (mode === 'right') dx = frame.r - r.r;
+        else if (mode === 'top') dy = frame.t - r.t;
+        else if (mode === 'center-y') dy = (frame.t + frame.b) / 2 - (r.t + r.b) / 2;
+        else if (mode === 'bottom') dy = frame.b - r.b;
+        const p = nextPlacements[id] || { x: 0, y: 0 };
+        nextPlacements[id] = {
+          x: Number(clamp(Number(p.x || 0) + dx / vw * 100, -100, 100).toFixed(2)),
+          y: Number(clamp(Number(p.y || 0) + dy / vh * 100, -100, 100).toFixed(2)),
+        };
       }
       this.output({ placements: nextPlacements });
+    }
+
+    _itemRect(id) {
+      const r = this.items[id]?.getBoundingClientRect?.() || { left: 0, top: 0, right: 0, bottom: 0 };
+      return { l: r.left, t: r.top, r: r.right, b: r.bottom };
+    }
+
+    _unionRect(rects) {
+      return {
+        l: Math.min(...rects.map(r => r.l)), t: Math.min(...rects.map(r => r.t)),
+        r: Math.max(...rects.map(r => r.r)), b: Math.max(...rects.map(r => r.b)),
+      };
+    }
+
+    /** Lines a moving box can stick to: canvas edges and centre, the safe frame, and every other visible element. */
+    _snapTargets(excludeIds) {
+      const vw = Math.max(1, window.innerWidth || 1000);
+      const vh = Math.max(1, window.innerHeight || 600);
+      const xs = [{ v: 0 }, { v: vw / 2, center: true }, { v: vw }];
+      const ys = [{ v: 0 }, { v: vh / 2, center: true }, { v: vh }];
+      if (this.editorOpts.editorSafeGuide) {
+        const safe = document.querySelector('.editor-safe-frame')?.getBoundingClientRect?.();
+        if (safe && safe.width > 0) {
+          xs.push({ v: safe.left }, { v: safe.right });
+          ys.push({ v: safe.top }, { v: safe.bottom });
+        }
+      }
+      for (const [id, node] of Object.entries(this.items)) {
+        if (excludeIds.includes(id) || node.hidden) continue;
+        const r = this._itemRect(id);
+        if (r.r - r.l < 1 || r.b - r.t < 1) continue;
+        const span = { from: r, item: id };
+        xs.push({ v: r.l, ...span }, { v: (r.l + r.r) / 2, ...span }, { v: r.r, ...span });
+        ys.push({ v: r.t, ...span }, { v: (r.t + r.b) / 2, ...span }, { v: r.b, ...span });
+      }
+      return { xs, ys };
+    }
+
+    /** Snaps one axis: the box's start, middle or end edge to the nearest target within tol pixels. */
+    _snapAxis(lo, hi, targets, tol) {
+      let best = null;
+      for (const edge of [lo, (lo + hi) / 2, hi]) {
+        for (const t of targets) {
+          const d = t.v - edge;
+          if (Math.abs(d) <= tol && (!best || Math.abs(d) < Math.abs(best.d))) best = { d, t };
+        }
+      }
+      return best;
+    }
+
+    _snapTolerance() {
+      // About 6 screen pixels whatever the editor zoom is.
+      return 6 / Math.max(.1, this.rawPreviewScale || this.previewScale || 1);
+    }
+
+    _showSmartGuides(box, gx, gy) {
+      const vw = Math.max(1, window.innerWidth || 1000);
+      const vh = Math.max(1, window.innerHeight || 600);
+      const place = (line, hit, vertical) => {
+        if (!line) return;
+        if (!hit || !this.editorOpts.editorGuides) { line.hidden = true; return; }
+        line.hidden = false;
+        line.classList.toggle('is-center', Boolean(hit.t.center));
+        if (vertical) {
+          line.style.left = (hit.t.v / vw * 100) + '%';
+          const from = hit.t.from ? Math.min(box.t, hit.t.from.t) : 0;
+          const to = hit.t.from ? Math.max(box.b, hit.t.from.b) : vh;
+          line.style.top = from + 'px';
+          line.style.bottom = 'auto';
+          line.style.height = Math.max(1, to - from) + 'px';
+        } else {
+          line.style.top = (hit.t.v / vh * 100) + '%';
+          const from = hit.t.from ? Math.min(box.l, hit.t.from.l) : 0;
+          const to = hit.t.from ? Math.max(box.r, hit.t.from.r) : vw;
+          line.style.left = from + 'px';
+          line.style.right = 'auto';
+          line.style.width = Math.max(1, to - from) + 'px';
+        }
+      };
+      place(this.snapLineX, gx, true);
+      place(this.snapLineY, gy, false);
+    }
+
+    /** Small elements keep only their corner handles, so the handles never hide the element. */
+    _markCompact() {
+      const s = Math.max(.1, this.rawPreviewScale || this.previewScale || 1);
+      for (const node of Object.values(this.items)) {
+        const r = node.getBoundingClientRect?.();
+        if (!r) continue;
+        // A middle handle needs room between the two corner handles on its side.
+        node.classList.toggle('is-narrow', r.width * s < 24);
+        node.classList.toggle('is-short', r.height * s < 20);
+      }
+    }
+
+    _ensurePlaceholder() {
+      const track = this.items.track;
+      if (!track || track.querySelector(':scope > .item-placeholder')) return;
+      const ph = document.createElement('div');
+      ph.className = 'item-placeholder';
+      ph.setAttribute('aria-hidden', 'true');
+      const title = document.createElement('span');
+      title.className = 'item-placeholder-title';
+      title.textContent = 'Название песни';
+      const artist = document.createElement('span');
+      artist.className = 'item-placeholder-artist';
+      artist.textContent = 'Исполнитель';
+      ph.append(title, artist);
+      track.append(ph);
+    }
+
+    _postToHost(message) {
+      if (typeof parent === 'undefined' || parent === window) return;
+      parent.postMessage(message, location.origin);
+    }
+
+    /** Ctrl+wheel or a trackpad pinch zooms the editor around the cursor; Space+drag or the middle button pans it. */
+    installViewportControls() {
+      if (typeof window.addEventListener !== 'function') return;
+      window.addEventListener('wheel', event => {
+        if (!this.editable || !(event.ctrlKey || event.metaKey)) return;
+        event.preventDefault();
+        this._postToHost({
+          type: 'hearshape-editor-zoom',
+          factor: Math.exp(clamp(-event.deltaY, -120, 120) * .0035),
+          fx: event.clientX / Math.max(1, window.innerWidth || 1),
+          fy: event.clientY / Math.max(1, window.innerHeight || 1),
+        });
+      }, { passive: false });
+      this.spaceHeld = false;
+      window.addEventListener('keydown', event => {
+        if (!this.editable || event.code !== 'Space' || event.target?.closest?.('input, select, textarea, button')) return;
+        event.preventDefault();
+        if (!this.spaceHeld) {
+          this.spaceHeld = true;
+          document.body.dataset.panReady = 'true';
+        }
+      });
+      const releaseSpace = () => {
+        this.spaceHeld = false;
+        delete document.body.dataset.panReady;
+      };
+      window.addEventListener('keyup', event => { if (event.code === 'Space') releaseSpace(); });
+      // Focus leaving the frame with Space held would otherwise leave every click panning.
+      window.addEventListener('blur', releaseSpace);
+      window.addEventListener('pointerdown', event => {
+        if (!this.editable || !(event.button === 1 || (event.button === 0 && this.spaceHeld))) return;
+        event.preventDefault();
+        event.stopPropagation();
+        // Screen coordinates do not change when the frame scrolls under the pointer.
+        let lastX = event.screenX, lastY = event.screenY;
+        document.body.dataset.panning = 'true';
+        const move = ev => {
+          // The button was let go outside this frame: no pointerup arrives here, so end the pan now.
+          if (ev.buttons === 0) { up(); return; }
+          const dx = ev.screenX - lastX, dy = ev.screenY - lastY;
+          lastX = ev.screenX;
+          lastY = ev.screenY;
+          if (dx || dy) this._postToHost({ type: 'hearshape-editor-pan', dx, dy });
+        };
+        const up = () => {
+          window.removeEventListener('pointermove', move, true);
+          window.removeEventListener('pointerup', up, true);
+          window.removeEventListener('pointercancel', up, true);
+          delete document.body.dataset.panning;
+        };
+        window.addEventListener('pointermove', move, true);
+        window.addEventListener('pointerup', up, true);
+        window.addEventListener('pointercancel', up, true);
+      }, true);
     }
 
     _notifyStudio() {
@@ -269,9 +438,13 @@
     setPreviewScale(scale) {
       const s = clamp(Number(scale) || 1, .18, 1);
       this.previewScale = s;
+      this.rawPreviewScale = clamp(Number(scale) || 1, .05, 4);
+      // Handles, outlines and guides keep one screen size, also when the editor is zoomed past 100%.
+      document.body.style.setProperty('--editor-chrome', clamp(1 / this.rawPreviewScale, .25, 6).toFixed(3));
       const uiScale = clamp(1 / s, 1, 3.5);
       document.body.style.setProperty('--editor-ui-scale', uiScale.toFixed(3));
       this.clampPanelPosition();
+      if (this.editable) this._markCompact();
     }
 
     clampPanelPosition() {
@@ -702,8 +875,12 @@
     }
 
     hideDynamicGuides() {
-      if (this.snapLineX) this.snapLineX.hidden = true;
-      if (this.snapLineY) this.snapLineY.hidden = true;
+      for (const line of [this.snapLineX, this.snapLineY]) {
+        if (!line) continue;
+        line.hidden = true;
+        line.classList.remove('is-center');
+        for (const k of ['top', 'bottom', 'left', 'right', 'width', 'height']) line.style[k] = '';
+      }
       if (this.coordsBadge) this.coordsBadge.hidden = true;
     }
 
@@ -812,7 +989,11 @@
           node.style.removeProperty?.('--item-h');
         }
       }
-      if (this.editable) this.ensureValidSelection();
+      if (this.editable) {
+        this.ensureValidSelection();
+        this._ensurePlaceholder();
+        if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => this._markCompact());
+      }
       this.syncEditorVisuals();
       this._notifyStudio();
     }
@@ -833,10 +1014,10 @@
       }
     }
 
-    _snapValue(val, isWhole) {
+    _snapValue(val, isWhole, gridOnly = false) {
       if (!this.editorOpts.editorSnap) return { value: val, guide: null };
       const step = clamp(Number(this.editorOpts.editorGridSize) || 5, 2, 25);
-      const landmarks = isWhole ? [0, 33.33, 50, 66.67, 100] : [0, -25, 25, -50, 50];
+      const landmarks = gridOnly ? [] : (isWhole ? [0, 33.33, 50, 66.67, 100] : [0, -25, 25, -50, 50]);
       for (const mark of landmarks) {
         if (Math.abs(val - mark) < (isWhole ? 2.2 : 1.5)) {
           return { value: mark, guide: isWhole ? mark : clamp(50 + mark, 0, 100) };
@@ -875,7 +1056,7 @@
         event.preventDefault();
         this.selectItem(id);
         this.setDragging(true);
-        handle.setPointerCapture?.(event.pointerId);
+        try { handle.setPointerCapture?.(event.pointerId); } catch {}
 
         const vw = Math.max(1, window.innerWidth || 1000);
         const vh = Math.max(1, window.innerHeight || 600);
@@ -940,7 +1121,7 @@
         };
 
         const cleanup = ev => {
-          handle.releasePointerCapture?.(ev.pointerId);
+          try { handle.releasePointerCapture?.(ev.pointerId); } catch {}
           handle.removeEventListener('pointermove', compute);
           handle.removeEventListener('pointerup', finish);
           handle.removeEventListener('pointercancel', cancel);
@@ -1002,13 +1183,28 @@
           const dragIds = whole ? [] : [...this.selectedIds].filter(sid => this.items[sid] && !this.items[sid].hidden && !this.isLocked(sid));
           const origins = Object.fromEntries(dragIds.map(sid => [sid, { ...(this.state.placements?.[sid] || { x: 0, y: 0 }) }]));
           const origin = whole ? { x: this.state.x, y: this.state.y } : (origins[id] || { x: 0, y: 0 });
+          const vwPx = Math.max(1, window.innerWidth || 1000);
+          const vhPx = Math.max(1, window.innerHeight || 600);
+          const startBox = whole ? null : this._unionRect(dragIds.map(sid => this._itemRect(sid)));
+          const targets = whole ? null : this._snapTargets(dragIds);
+          const tol = this._snapTolerance();
           const compute = e => {
-            const dxPct = (e.clientX - startX) / Math.max(1, window.innerWidth) * 100;
-            const dyPct = (e.clientY - startY) / Math.max(1, window.innerHeight) * 100;
-            const boundedX = clamp(origin.x + dxPct, whole ? 0 : -100, 100);
-            const boundedY = clamp(origin.y + dyPct, whole ? 0 : -100, 100);
-            const sx = e.altKey ? { value: boundedX, guide: null } : this._snapValue(boundedX, whole);
-            const sy = e.altKey ? { value: boundedY, guide: null } : this._snapValue(boundedY, whole);
+            let dxPx = e.clientX - startX;
+            let dyPx = e.clientY - startY;
+            let hitX = null, hitY = null;
+            const smart = !whole && this.editorOpts.editorSnap && !e.altKey;
+            if (smart) {
+              hitX = this._snapAxis(startBox.l + dxPx, startBox.r + dxPx, targets.xs, tol);
+              hitY = this._snapAxis(startBox.t + dyPx, startBox.b + dyPx, targets.ys, tol);
+              if (hitX) dxPx += hitX.d;
+              if (hitY) dyPx += hitY.d;
+            }
+            const boundedX = clamp(origin.x + dxPx / vwPx * 100, whole ? 0 : -100, 100);
+            const boundedY = clamp(origin.y + dyPx / vhPx * 100, whole ? 0 : -100, 100);
+            // Without a smart guide on an axis, the grid still catches the element.
+            const gridOnly = (val) => (this.editorOpts.editorGrid ? this._snapValue(val, false, true) : { value: val, guide: null });
+            const sx = e.altKey ? { value: boundedX, guide: null } : (whole ? this._snapValue(boundedX, true) : (hitX ? { value: boundedX, guide: null } : gridOnly(boundedX)));
+            const sy = e.altKey ? { value: boundedY, guide: null } : (whole ? this._snapValue(boundedY, true) : (hitY ? { value: boundedY, guide: null } : gridOnly(boundedY)));
             const appliedDx = sx.value - origin.x;
             const appliedDy = sy.value - origin.y;
             if (whole) {
@@ -1021,11 +1217,21 @@
               }
             }
             const lbl = whole ? 'Вся композиция' : (dragIds.length > 1 ? `${dragIds.length} элемента` : (itemLabels[id] || id));
-            this.showDynamicGuides(sx.guide, sy.guide, `${lbl} · X: ${sx.value.toFixed(1)}% · Y: ${sy.value.toFixed(1)}%`);
+            const text = `${lbl} · X: ${sx.value.toFixed(1)}% · Y: ${sy.value.toFixed(1)}%`;
+            if (whole) {
+              this.showDynamicGuides(sx.guide, sy.guide, text);
+            } else {
+              this.showDynamicGuides(null, null, text);
+              const moved = {
+                l: startBox.l + appliedDx / 100 * vwPx, r: startBox.r + appliedDx / 100 * vwPx,
+                t: startBox.t + appliedDy / 100 * vhPx, b: startBox.b + appliedDy / 100 * vhPx,
+              };
+              this._showSmartGuides(moved, hitX, hitY);
+            }
             return { x: sx.value, y: sy.value, appliedDx, appliedDy, whole, dragIds, origins };
           };
           const cleanup = e => {
-            node.releasePointerCapture?.(e.pointerId);
+            try { node.releasePointerCapture?.(e.pointerId); } catch {}
             node.removeEventListener('pointermove', compute);
             node.removeEventListener('pointerup', finish);
             node.removeEventListener('pointercancel', cancel);

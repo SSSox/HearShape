@@ -449,7 +449,7 @@ test('overlay-layout separates OBS modes from desktop/window modes and applies i
     parent: null,
     location: { origin: 'http://127.0.0.1:8000' },
     document: {
-      createElement: () => ({ className: '', title: '', dataset: {}, addEventListener() {} }),
+      createElement: () => ({ className: '', title: '', dataset: {}, addEventListener() {}, setAttribute() {}, append() {} }),
       getElementById: () => null,
       addEventListener() {},
       body: {
@@ -623,7 +623,7 @@ test('overlay-layout supports undo/redo, lock protection, multi-select, and alig
     innerHeight: 720,
     location: { origin: 'http://127.0.0.1:8000' },
     document: {
-      createElement: () => ({ className: '', title: '', dataset: {}, addEventListener() {} }),
+      createElement: () => ({ className: '', title: '', dataset: {}, addEventListener() {}, setAttribute() {}, append() {} }),
       getElementById: () => null,
       addEventListener() {},
       body: { dataset: {}, style: { setProperty() {} }, classList: { toggle() {} } },
@@ -696,18 +696,19 @@ test('overlay-layout supports undo/redo, lock protection, multi-select, and alig
   layout.toggleLock('orb');
   assert.equal(layout.isLocked('orb'), false);
 
-  // Multi-select + alignSelection aligns both items to leftmost X while keeping individual Y
+  // Multi-select + alignSelection aligns by the drawn boxes (identical here, so nothing moves) and keeps Y
   layout.selectItem('orb');
   layout.selectItem('track', { multi: true });
   assert.deepEqual([...layout.selectedIds].sort(), ['orb', 'track']);
   layout.alignSelection('left');
   assert.equal(layout.state.placements.orb.x, 18);
-  assert.equal(layout.state.placements.track.x, 18);
+  assert.equal(layout.state.placements.track.x, 24);
   assert.equal(layout.state.placements.orb.y, -9);
   assert.equal(layout.state.placements.track.y, 12);
   assert.ok(studioEvents.some((ev) => ev.canUndo && ev.selectedIds.length === 2));
 
-  // Undo reverts group alignment cleanly
+  // Undo steps back over the alignment
+  layout.moveItem('track', 30, 12);
   assert.equal(layout.undo(), true);
   assert.equal(layout.state.placements.track.x, 24);
 });
@@ -2193,4 +2194,65 @@ test('the kick spring settles at the lowest FPS limit', () => {
   audio.kickVel = 6.8;
   for (let frame = 1; frame <= 30; frame++) audio.sample(1000 + frame * (1000 / 15));
   assert.ok(Math.abs(audio.kickPos) < 0.01, `still at ${audio.kickPos}`);
+});
+
+test('layout editor aligns by real element boxes and snaps moving boxes to the canvas centre and to other elements', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const vm = require('node:vm');
+  const sb = {
+    parent: null,
+    location: { origin: 'http://127.0.0.1:8000' },
+    innerWidth: 1920,
+    innerHeight: 1080,
+    document: {
+      createElement: () => ({ className: '', title: '', dataset: {}, addEventListener() {}, setAttribute() {}, append() {} }),
+      getElementById: () => null,
+      querySelector: () => null,
+      addEventListener() {},
+      body: { dataset: {}, style: { setProperty() {} }, classList: { toggle() {} } },
+    },
+    addEventListener() {},
+    Math, Number, Object, Array, String, Boolean, JSON, parseFloat, parseInt, isFinite,
+  };
+  sb.window = sb;
+  sb.parent = sb;
+  vm.runInNewContext(fs.readFileSync(path.join(REPO_ROOT, 'static', 'overlay-layout.js'), 'utf8'), sb);
+  // Element boxes as the overlay draws them, in frame pixels.
+  const boxes = { orb: [100, 600, 316, 816], track: [400, 700, 620, 760], brand: [0, 0, 0, 0], message: [0, 0, 0, 0], lyrics: [0, 0, 0, 0] };
+  const nodes = Object.keys(boxes).map((item) => ({
+    dataset: { item }, hidden: !['orb', 'track'].includes(item), textContent: '', tabIndex: 0,
+    style: { setProperty() {}, getPropertyValue: () => '', removeProperty() {} },
+    classList: { toggle() {} }, setAttribute() {}, removeAttribute() {}, toggleAttribute() {},
+    querySelector: () => null, append() {}, appendChild() {}, addEventListener() {},
+    getBoundingClientRect: () => { const [l, t, r, b] = boxes[item]; return { left: l, top: t, right: r, bottom: b, width: r - l, height: b - t }; },
+  }));
+  const stage = { dataset: {}, style: { setProperty() {} }, querySelectorAll: () => nodes };
+  const saved = [];
+  const layout = new sb.HearShapeOverlayLayout(stage, true, { onPatch: (patch) => saved.push(patch) });
+  layout.apply({ mode: 'now', anchor: 'center', x: 50, y: 50, placements: { orb: { x: 0, y: 0 }, track: { x: 5, y: 0 } }, itemScales: {}, itemBoxes: {}, showOrb: true }, false);
+
+  // One element centres on the canvas by its own box, not by its stored offset.
+  layout.selectItem('orb');
+  layout.alignSelection('center-x');
+  const orbX = saved[saved.length - 1].placements.orb.x;
+  assert.equal(orbX, Number(((960 - 208) / 1920 * 100).toFixed(2)));
+
+  // Several elements align to the box around them: right edges meet at 620.
+  layout.selectItem('orb');
+  layout.selectItem('track', { multi: true });
+  layout.alignSelection('right');
+  const last = saved[saved.length - 1].placements;
+  assert.equal(last.orb.x, Number((orbX + (620 - 316) / 1920 * 100).toFixed(2)));
+  assert.equal(last.track.x, 5);
+
+  // A dragged box 4px off the canvas centre snaps onto it; another element's left edge is a target too.
+  const targets = layout._snapTargets(['track']);
+  const centre = layout._snapAxis(854, 1074, targets.xs, 6);
+  assert.equal(centre.d, -4);
+  assert.equal(centre.t.center, true);
+  const toOrb = layout._snapAxis(103, 323, targets.xs, 6);
+  assert.equal(toOrb.d, -3);
+  assert.equal(toOrb.t.item, 'orb');
+  assert.equal(layout._snapAxis(500, 520, targets.xs, 6), null);
 });

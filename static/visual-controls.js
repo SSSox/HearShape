@@ -220,7 +220,11 @@
           return;
         }
         if (event.source !== obsWin) return;
-        if (event.data?.type === 'hearshape-layout') {
+        if (event.data?.type === 'hearshape-editor-zoom') {
+          this.zoomPreviewAt(Number(event.data.factor) || 1, Number(event.data.fx), Number(event.data.fy));
+        } else if (event.data?.type === 'hearshape-editor-pan') {
+          this.preview?.scrollBy?.(-(Number(event.data.dx) || 0), -(Number(event.data.dy) || 0));
+        } else if (event.data?.type === 'hearshape-layout') {
           const patch = event.data.patch;
           if (patch && typeof patch === 'object') {
             const allowed = [
@@ -288,6 +292,20 @@
 
     handleWidgetStudioMessage(data) {
       if (!data || !this.config?.widget) return;
+      if (data.type === 'hearshape-editor-pan') {
+        this.widgetPreview?.scrollBy?.(-(Number(data.dx) || 0), -(Number(data.dy) || 0));
+        return;
+      }
+      if (data.type === 'hearshape-editor-zoom') {
+        // Wheel and pinch send a stream of events: take one preset step at most every 120 ms.
+        const now = Date.now();
+        const factor = Number(data.factor) || 1;
+        if (Math.abs(factor - 1) > .01 && now - (this._widgetZoomAt || 0) > 120) {
+          this._widgetZoomAt = now;
+          this.stepWidgetPreviewZoom(factor > 1 ? 1 : -1);
+        }
+        return;
+      }
       if (data.type === 'hearshape-layout' && data.patch && typeof data.patch === 'object') {
         const patch = data.patch;
         const editorOnly = {};
@@ -1553,7 +1571,11 @@
       this.preview.addEventListener('wheel', e => {
         if (!e.ctrlKey || this.preview.hidden) return;
         e.preventDefault();
-        this.stepPreviewZoom(e.deltaY < 0 ? 1 : -1);
+        const stage = this.preview.querySelector('.preview-zoom-stage');
+        const r = stage?.getBoundingClientRect?.();
+        const fx = r && r.width ? (e.clientX - r.left) / r.width : .5;
+        const fy = r && r.height ? (e.clientY - r.top) / r.height : .5;
+        this.zoomPreviewAt(Math.exp(Math.max(-120, Math.min(120, -e.deltaY)) * .0035), fx, fy);
       }, { passive: false });
       studioCenter.append(this.preview);
       this.studioMobileBar = make('div', 'studio-mobile-bar');
@@ -2730,6 +2752,26 @@
       } else {
         const next = [...steps].reverse().find(s => s < cur - 2) ?? 25;
         this.setPreviewZoom(String(next));
+      }
+    }
+
+    /** Zooms the editor by factor and keeps the scene point under the cursor (fx, fy: 0..1 of the scene) in place. */
+    zoomPreviewAt(factor, fx, fy) {
+      if (!this.preview || this.preview.hidden) return;
+      const stage = this.preview.querySelector('.preview-zoom-stage');
+      const cur = this.previewZoom === 'fit' ? (this._lastFitScale || .5) * 100 : Number(this.previewZoom) || 100;
+      const next = Math.max(25, Math.min(250, cur * factor));
+      if (Math.abs(next - cur) < .5) return;
+      const hasPoint = Number.isFinite(fx) && Number.isFinite(fy) && stage;
+      let px = 0, py = 0;
+      if (hasPoint) {
+        px = stage.offsetLeft + fx * stage.offsetWidth - this.preview.scrollLeft;
+        py = stage.offsetTop + fy * stage.offsetHeight - this.preview.scrollTop;
+      }
+      this.setPreviewZoom(String(Math.round(next)));
+      if (hasPoint) {
+        this.preview.scrollLeft = stage.offsetLeft + fx * stage.offsetWidth - px;
+        this.preview.scrollTop = stage.offsetTop + fy * stage.offsetHeight - py;
       }
     }
 
