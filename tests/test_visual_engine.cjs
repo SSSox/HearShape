@@ -1243,6 +1243,18 @@ test('named OBS theme draft isolation, localStorage draft reload restore, mobile
   ctrl2.mobilePropsBtn.click();
   assert.equal(ctrl2.studioWorkspace.dataset.mobileDrawer, 'props');
 
+  // 4b. With the editor open, the draft lives in its pinned head only: one Publish, plus Discard
+  ctrl2.stageObsDraft({ placements: { ...ctrl2.config.overlay.placements, orb: { x: 22, y: 0 } } });
+  assert.equal(ctrl2.draftBar.hidden, true);
+  const headLabels = ctrl2.studioPinnedHead.children[1].children.map(b => b.textContent);
+  assert.ok(headLabels.includes('Удалить черновик'), `head buttons: ${headLabels}`);
+  ctrl2.discardObsDraft();
+  ctrl2.closePreview();
+  ctrl2.stageObsDraft({ placements: { ...ctrl2.config.overlay.placements, orb: { x: 23, y: 0 } } });
+  assert.equal(ctrl2.draftBar.hidden, false);
+  ctrl2.discardObsDraft();
+  ctrl2.togglePreviewEditor();
+
   // 5. Distinct Sphere vs Layer density labels, Widget recovery buttons, and Sync Diagnostic line
   assert.equal(ctrl2.fieldMap.get('visual.density').row.children[0].textContent, 'Плотность всей сферы');
   assert.equal(ctrl2.effectLab.layerControls.get('maxParticles').row.children[0].children[0].textContent, 'Лимит частиц слоя');

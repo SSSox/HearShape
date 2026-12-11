@@ -680,6 +680,8 @@
       const targetTheme = this.obsDraftThemeName || '';
       const activeStudio = Boolean(!this.preview?.hidden && this.editActive);
       const previewOpen = Boolean(!this.preview?.hidden);
+      // The open editor's pinned head carries the draft state and its actions.
+      if (this.draftBar) this.draftBar.hidden = !this.obsDraftDirty || previewOpen;
       if (this.studioPinnedHead) {
         const showHead = Boolean(previewOpen || this.obsDraftDirty);
         this.studioPinnedHead.hidden = !showHead;
@@ -694,10 +696,22 @@
           );
           const pubLbl = this.obsPublishing
             ? tr('obs.studio.publishing', null, 'Публикуем…')
-            : (targetTheme ? tr('obs.studio.publish_theme', { name: targetTheme }, `Опубликовать «${targetTheme}»`) : tr('obs.studio.publish', null, 'Применить в OBS'));
+            : this.obsPublishError ? tr('wizard.save_retry_btn', null, 'Повторить') : (targetTheme ? tr('obs.studio.publish_theme', { name: targetTheme }, `Опубликовать «${targetTheme}»`) : tr('obs.studio.publish', null, 'Применить в OBS'));
+          if (this.obsPublishError) {
+            const err = make('span', 'studio-head-error', this.obsPublishError);
+            err.setAttribute('role', 'alert');
+            meta.append(err);
+          }
           const pubBtn = this.button(pubLbl, () => this.applyObsDraft(), 'primary studio-head-publish-btn');
           pubBtn.disabled = !this.obsDraftDirty || this.obsPublishing;
-          this.studioPinnedHead.replaceChildren(meta, pubBtn);
+          const headActs = make('div', 'studio-head-actions');
+          if (this.obsDraftDirty) {
+            const discardBtn = this.button(tr('obs.studio.discard', null, 'Удалить черновик'), () => this.discardObsDraft());
+            discardBtn.disabled = this.obsPublishing;
+            headActs.append(discardBtn);
+          }
+          headActs.append(pubBtn);
+          this.studioPinnedHead.replaceChildren(meta, headActs);
         }
       }
       if (!this.studioNarrowBar) return;
@@ -2424,7 +2438,7 @@
       if (isText) {
         actRow.append(this.button('Авто Ш×В', () => this.sendStudioCmd({ cmd: 'resize-box', id: pid, w: 0, h: 0 })));
       }
-      actRow.append(this.button('Сбросить элемент', () => this.sendStudioCmd({ cmd: 'reset-item', id: pid }), 'danger-btn'));
+      actRow.append(this.button('Сбросить элемент', () => this.sendStudioCmd({ cmd: 'reset-item', id: pid })));
       rightNodes.push(actRow);
 
       const jumpRow = make('div', 'studio-jump-row');
@@ -2805,8 +2819,11 @@
         this._lastFitScale = scale;
         const dispW = Math.round(srcW * scale);
         const dispH = Math.max(120, Math.round(srcH * scale));
-        if (!this.previewTall) this.preview.style.height = dispH + 'px';
-        else this.preview.style.height = Math.max(dispH, 560) + 'px';
+        // The frame's border sits inside its height: without it the stage overflows by 2px and a scrollbar appears.
+        const cs = typeof getComputedStyle === 'function' ? getComputedStyle(this.preview) : null;
+        const frame = cs ? (parseFloat(cs.borderTopWidth) || 0) + (parseFloat(cs.borderBottomWidth) || 0) : 0;
+        if (!this.previewTall) this.preview.style.height = (dispH + frame) + 'px';
+        else this.preview.style.height = Math.max(dispH + frame, 560) + 'px';
         if (stage) {
           stage.style.width = dispW + 'px';
           stage.style.height = dispH + 'px';
@@ -3044,7 +3061,7 @@
       }
       const actRow = make('div', 'visual-actions');
       if (isText) actRow.append(this.button('Авто Ш×В', () => this.sendWidgetStudioCmd({ cmd: 'resize-box', id: pid, w: 0, h: 0 })));
-      actRow.append(this.button('Сбросить элемент', () => this.sendWidgetStudioCmd({ cmd: 'reset-item', id: pid }), 'danger-btn'));
+      actRow.append(this.button('Сбросить элемент', () => this.sendWidgetStudioCmd({ cmd: 'reset-item', id: pid })));
       rightNodes.push(actRow);
       const jumpRow = make('div', 'studio-jump-row');
       jumpRow.append(this.button('Расширенные настройки объекта →', () => this.jumpToObjectSettings('widget', pid), 'studio-jump-btn'));

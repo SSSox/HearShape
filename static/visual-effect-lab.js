@@ -383,7 +383,6 @@
       this.soundBtn = null;
       this.testButtons = new Map();
       this.layerFormHost = null;
-      this.layerStatusHost = null;
       this.renderedLayerId = '';
       this.layerControls = new Map();
       this.layerDetails = null;
@@ -648,26 +647,29 @@
         pb.title = ptip;
         presetRow.append(pb);
       }
-      this.soloBtn = this.controls.button('Соло слоя', () => this.setSolo(this.selectedLayer));
-      presetRow.append(this.soloBtn);
       sec.append(presetRow);
 
-      // Live summary of enabled layers & particle budgets
-      this.layerStatusHost = make('div', 'layer-status-strip');
-      sec.append(this.layerStatusHost);
-
+      // One row of layer tabs: each tab shows whether its layer is on and its particle budget.
       const tabRow = make('div', 'layer-tab-row');
+      tabRow.setAttribute('role', 'group');
       this.layerTabBtns = new Map();
       for (const [id, label, desc] of LAYER_META) {
-        const btn = this.controls.button(label, () => {
+        const btn = this.controls.button('', () => {
           this.selectLayer(id);
-        });
+        }, 'layer-tab');
         btn.title = desc;
+        const dot = make('span', 'layer-tab-dot');
+        dot.setAttribute('aria-hidden', 'true');
+        const count = make('span', 'layer-tab-count');
+        btn.append(dot, make('span', 'layer-tab-name', label), count);
         tabRow.append(btn);
         this.layerTabBtns.set(id, btn);
       }
+      this.soloBtn = this.controls.button('Соло слоя', () => this.setSolo(this.selectedLayer), 'layer-solo-btn');
       this.layerTelemetryEl = make('div', 'effect-telemetry-line', 'Телеметрия слоя: выберите слой выше для просмотра источника, бюджета и FPS.');
-      sec.append(tabRow, this.layerTelemetryEl);
+      const telemetryRow = make('div', 'layer-telemetry-row');
+      telemetryRow.append(this.layerTelemetryEl, this.soloBtn);
+      sec.append(tabRow, telemetryRow);
 
       this.layerFormHost = make('div', 'layer-form-host');
       sec.append(this.layerFormHost);
@@ -717,17 +719,11 @@
         if (!v.effectLayers[id]) v.effectLayers[id] = structuredClone(allDefaults[id] || {});
       }
 
-      if (this.layerStatusHost) {
-        const chips = LAYER_META.map(([id, label]) => {
-          const lcfg = v.effectLayers[id] || {};
-          const on = this.isLayerEnabled(id, v);
-          const chip = make('button', 'layer-status-chip' + (on ? ' is-on' : '') + (id === this.selectedLayer ? ' is-selected' : ''));
-          chip.type = 'button';
-          chip.textContent = `${label}: ${on ? (lcfg.maxParticles || 100) + ' шт' : 'выкл'}`;
-          chip.addEventListener('click', () => this.selectLayer(id));
-          return chip;
-        });
-        this.layerStatusHost.replaceChildren(...chips);
+      for (const [id, btn] of this.layerTabBtns || []) {
+        const on = this.isLayerEnabled(id, v);
+        btn.classList.toggle('is-layer-on', on);
+        const count = btn.querySelector('.layer-tab-count');
+        if (count) count.textContent = on ? String(v.effectLayers[id]?.maxParticles || 100) : '';
       }
 
       const lid = this.selectedLayer;
