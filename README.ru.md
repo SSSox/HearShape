@@ -1,6 +1,6 @@
-# HearShape (`v0.1.0`): руководство на русском
+# HearShape (`v0.2.0`): руководство на русском
 
-> **Версия `v0.1.0` · для Windows 10 / 11 (x64)** · [Скачать](https://github.com/SSSox/HearShape/releases/latest) · [Сайт](https://sssox.github.io/HearShape/) · [Поддержать автора](https://ko-fi.com/sssox)
+> **Версия `v0.2.0` · для Windows 10 / 11 (x64)** · [Скачать](https://github.com/SSSox/HearShape/releases/latest) · [Сайт](https://sssox.github.io/HearShape/) · [Поддержать автора](https://ko-fi.com/sssox)
 >
 > **Языки документации:** [English (README.md)](README.md) · **Русский** · [한국어 (быстрый старт)](docs/QUICKSTART.ko.md) · [日本語 (クイックスタート)](docs/QUICKSTART.ja.md) · [简体中文 (快速上手)](docs/QUICKSTART.zh-Hans.md)
 
@@ -11,7 +11,7 @@ HearShape работает локально на Windows и распознаёт
 **Первый запуск требует интернета:** HearShape создаёт `.venv` и скачивает Python-пакеты с pypi.org. Нужен установленный Python 3.11 или новее. Дальше режим «Только локально» работает без сети.
 
 ### Вариант A: установщик или портативный EXE (самоподписанный)
-1. Скачайте со [страницы релиза](https://github.com/SSSox/HearShape/releases/latest) установщик `HearShape-v0.1.0-Setup.exe` или портативный ZIP-архив `HearShape-v0.1.0-win-universal.zip`.
+1. Скачайте со [страницы релиза](https://github.com/SSSox/HearShape/releases/latest) установщик `HearShape-v0.2.0-Setup.exe` или портативный ZIP-архив `HearShape-v0.2.0-win-universal.zip`.
 2. Проверьте контрольную сумму из файла `.sha256`.
 3. Сборка подписана самоподписанным сертификатом (коммерческого сертификата пока нет). Windows SmartScreen может показать предупреждение о неизвестном издателе: сверьте SHA-256 и нажмите «Подробнее → Выполнить в любом случае».
 4. На Windows 10/11 x64 используется нативный DSP-ускоритель (`native/hearshape_native.dll`, без AVX-512), собираемый из `rust/` при упаковке релиза. Если DLL отсутствует или задан `HEARSHAPE_DISABLE_RUST=1`, приложение переходит на NumPy DSP (на реальном оборудовании ARM64/x86 приёмка ещё не проводилась).

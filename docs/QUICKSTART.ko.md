@@ -3,7 +3,7 @@
 > **전체 문서:** [English (README.md)](../README.md) · [Русский (README.ru.md)](../README.ru.md)
 
 ## 1. 실행 방법
-- **설치 프로그램 / 포터블 EXE:** `HearShape-v0.1.0-Setup.exe` 또는 `HearShape.exe`를 실행합니다 (자체 서명 빌드이며 `.sha256` 해시를 함께 제공합니다).
+- **설치 프로그램 / 포터블 EXE:** `HearShape-v0.2.0-Setup.exe` 또는 `HearShape.exe`를 실행합니다 (자체 서명 빌드이며 `.sha256` 해시를 함께 제공합니다).
 - **처음 실행할 때는 인터넷이 필요합니다:** Python 3.11 이상이 설치되어 있어야 하며, pypi.org에서 Python 패키지를 내려받습니다.
 - **소스에서 실행:** `start.bat`을 실행하면 브라우저에서 `http://127.0.0.1:8000`이 자동으로 열립니다.
 - **지원 아키텍처:** Windows 10/11 x64 (네이티브 Rust DSP DLL 포함), ARM64 및 x86 (NumPy DSP 자동 폴백).

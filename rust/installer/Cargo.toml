@@ -2,7 +2,7 @@
 
 [package]
 name = "hearshape-setup"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 description = "Self-contained Windows 10/11 installer for HearShape"
 license = "MIT"

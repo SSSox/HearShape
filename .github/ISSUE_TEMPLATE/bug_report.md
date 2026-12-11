@@ -9,7 +9,7 @@ labels: bug
 Describe what happened and what you expected instead.
 
 ## Environment
-- **HearShape version / commit**: `v0.1.0`
+- **HearShape version / commit**: `v0.2.0`
 - **Windows version**: (e.g. Windows 11 24H2)
 - **Python version**: (e.g. Python 3.12.7)
 - **Audio source**: (WASAPI Loopback / Microphone / File upload)

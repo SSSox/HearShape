@@ -1,6 +1,6 @@
 # Security Policy
 
-## Supported Scope (`v0.1.0`)
+## Supported Scope (`v0.2.0`)
 
 HearShape is a single-user local desktop application for Windows 10/11.
 The local server binds exclusively to `127.0.0.1:8000` (loopback interface) and is not intended to be exposed to a LAN or the public internet.
@@ -31,7 +31,7 @@ The local server binds exclusively to `127.0.0.1:8000` (loopback interface) and 
    - `GET /api/visual/export-bundle` excludes private device bindings and credentials; `POST /api/visual/import-bundle` validates schemas, supports pre-import preview (`preview_only`), and rejects silent replacement of existing themes with `HTTP 409 Conflict` until explicit user confirmation.
    - All DSP kernels in `rust/hearshape_core` use `#![forbid(unsafe_code)]`. The thin FFI boundary in `rust/hearshape_ffi` validates ABI version, null pointers, and buffer lengths, catches unwind panics before crossing FFI, and falls back cleanly to NumPy if the DLL is missing, outdated, incompatible with host architecture, or disabled (`HEARSHAPE_DISABLE_RUST=1`).
 7. **Self-Signed Windows Binaries**
-   - `build_exe_and_installer.ps1` builds and signs `HearShape.exe` and `HearShape-v0.1.0-Setup.exe` with a local self-signed RSA-2048 / SHA-256 Authenticode certificate (`CN=HearShape Self-Signed (SSSox)`), exports only the public `.cer` and `.sha256` digests, and never commits private keys (`.pfx`/`.p12`/`.key` are blocked via `.gitignore`). Always verify `.sha256` checksums before running the installer.
+   - `build_exe_and_installer.ps1` builds and signs `HearShape.exe` and `HearShape-v0.2.0-Setup.exe` with a local self-signed RSA-2048 / SHA-256 Authenticode certificate (`CN=HearShape Self-Signed (SSSox)`), exports only the public `.cer` and `.sha256` digests, and never commits private keys (`.pfx`/`.p12`/`.key` are blocked via `.gitignore`). Always verify `.sha256` checksums before running the installer.
 
 ## Reporting a Vulnerability
 

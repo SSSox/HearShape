@@ -3,7 +3,7 @@
 > **完整文档：** [English (README.md)](../README.md) · [Русский (README.ru.md)](../README.ru.md)
 
 ## 1. 安装与启动
-- **安装程序 / 便携 EXE：** 运行 `HearShape-v0.1.0-Setup.exe` 或 `HearShape.exe`（采用自签名证书，并附带 `.sha256` 校验文件）。
+- **安装程序 / 便携 EXE：** 运行 `HearShape-v0.2.0-Setup.exe` 或 `HearShape.exe`（采用自签名证书，并附带 `.sha256` 校验文件）。
 - **首次启动需要联网：** 需先安装 Python 3.11 或更高版本，程序会从 pypi.org 下载 Python 依赖包。
 - **源码运行：** 双击 `start.bat`，启动后会自动在浏览器打开 `http://127.0.0.1:8000`。
 - **支持架构：** Windows 10/11 x64（内置原生 Rust DSP DLL），ARM64 与 x86 自动回退至 NumPy DSP。

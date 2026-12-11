@@ -56,7 +56,7 @@ HearShape listens to what your computer is playing and names the track, includin
 
 HearShape runs on Windows 10 and 11 (x64) and needs [Python 3.11 or newer](https://www.python.org/downloads/windows/) installed.
 
-1. Download `HearShape-v0.1.0-Setup.exe` from the [latest release](https://github.com/SSSox/HearShape/releases/latest). A portable ZIP is on the same page.
+1. Download `HearShape-v0.2.0-Setup.exe` from the [latest release](https://github.com/SSSox/HearShape/releases/latest). A portable ZIP is on the same page.
 2. Compare the file's SHA-256 with the `.sha256` file next to it.
 3. Run the installer. The binaries are signed with a self-signed certificate, so Windows SmartScreen shows an unknown publisher warning: choose **More info → Run anyway** after checking the checksum.
 4. The first launch needs internet. HearShape creates its own `.venv`, downloads the Python packages from pypi.org and opens the setup wizard at `http://127.0.0.1:8000`.
@@ -308,7 +308,7 @@ powershell -ExecutionPolicy Bypass -File .\build_release_zip.ps1
 powershell -ExecutionPolicy Bypass -File .\build_exe_and_installer.ps1
 ```
 
-`build_exe_and_installer.ps1` writes `dist/HearShape.exe`, `dist/HearShape-v0.1.0-win-universal.zip` and `dist/HearShape-v0.1.0-Setup.exe` with SHA-256 checksums. It signs them with a local self-signed certificate (`CN=HearShape Self-Signed (SSSox)`) and exports only the public `.cer`.
+`build_exe_and_installer.ps1` writes `dist/HearShape.exe`, `dist/HearShape-v0.2.0-win-universal.zip` and `dist/HearShape-v0.2.0-Setup.exe` with SHA-256 checksums. It signs them with a local self-signed certificate (`CN=HearShape Self-Signed (SSSox)`) and exports only the public `.cer`.
 
 The version number lives in the `VERSION` file. The build scripts, launcher and installer read it, and `tests/test_version.py` checks the documents against it.
 
