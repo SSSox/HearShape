@@ -50,7 +50,7 @@ HearShape listens to what your computer is playing and names the track, includin
 
 | Desktop overlay | Setup wizard |
 |---|---|
-| ![Overlay on a stream scene](docs/assets/screenshots/overlay.png) | ![First-run setup wizard](docs/assets/screenshots/wizard.png) |
+| ![OBS overlay settings](docs/assets/screenshots/overlay.png) | ![First-run setup wizard](docs/assets/screenshots/wizard.png) |
 
 ## Install
 
