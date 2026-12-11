@@ -1235,9 +1235,12 @@ test('named OBS theme draft isolation, localStorage draft reload restore, mobile
   assert.equal(ctrl2.obsDraftDirty, false);
   assert.equal(storage.has('hearshape_obs_draft_v1'), false);
 
-  // 4. Opening editor scrolls canvas into view & mobile drawers toggle cleanly
+  // 4. Opening editor scrolls the editor into view from its sticky head, so the head never covers the canvas toolbar
   ctrl2.togglePreviewEditor();
-  assert.ok(ctrl2.preview.scrolled >= 1);
+  assert.ok(ctrl2.studioPinnedHead.scrolled >= 1);
+  assert.equal(ctrl2.editorButton.getAttribute('aria-pressed'), 'true');
+  assert.equal(ctrl2.previewButton.getAttribute('aria-pressed'), 'false');
+  assert.equal(ctrl2.previewOffButton.getAttribute('aria-pressed'), 'false');
   assert.equal(ctrl2.studioWorkspace.dataset.mobileDrawer, 'none');
   ctrl2.mobileLayersBtn.click();
   assert.equal(ctrl2.studioWorkspace.dataset.mobileDrawer, 'layers');
@@ -1479,8 +1482,11 @@ test('OBS normal preview Fit scaling constrains 1920x1080 canvas at 430, 960, an
     assert.ok(m, `Expected transform scale at ${vp}px`);
     const sc = Number(m[1]);
     assert.ok(sc > 0.15 && sc <= (panelW / 1920) + 0.01, `Scale ${sc} must fit 1920px into ${panelW}px at vp=${vp}`);
-    assert.ok(ctrl.zoomButton.textContent.includes('Вписать'), `Expected Fit label at ${vp}px`);
-    assert.ok(!ctrl.zoomButton.textContent.includes('(100%)'), `1920px canvas must NOT render at 100% on ${vp}px`);
+    // One zoom control: the list itself shows the fitted scale.
+    const fitOpt = ctrl.zoomSelect.children.find(o => o.value === 'fit');
+    assert.equal(ctrl.zoomSelect.value, 'fit');
+    assert.ok(fitOpt.textContent.includes('Вписать'), `Expected Fit label at ${vp}px`);
+    assert.ok(!fitOpt.textContent.includes('(100%)'), `1920px canvas must NOT render at 100% on ${vp}px`);
   }
 });
 

@@ -75,7 +75,7 @@
     device_not_selected: 'Включён «Только музыкальный выход», но устройство не выбрано',
     device_unavailable: 'Выбранный музыкальный выход недоступен',
     other_device: 'HearShape сейчас захватывает другое устройство (не выбранный музыкальный выход)',
-    no_signal: 'Нет аудиосигнала — запустите звук или переключитесь на «Сигнал: Демо»',
+    no_signal: 'Нет аудиосигнала — запустите звук или включите «Демо-трек»',
     theme_deleted: 'Именная тема удалена из списка — источник OBS сохраняет последний опубликованный макет',
     theme_missing: 'Запрошенная тема OBS не найдена — проверьте параметр ?theme= в ссылке источника',
   };
@@ -757,10 +757,49 @@
 
     setStatusText(text) {
       for (const el of this.statusEls || []) el.textContent = text;
+      this.placeOverlayStatus();
     }
 
     setStatusNodes(builder) {
       for (const el of this.statusEls || []) el.replaceChildren(...builder());
+      this.placeOverlayStatus();
+    }
+
+    /** Remembers the block of the OBS tab the user last touched: its status line appears right under it. */
+    trackStatusAnchor() {
+      const root = this.overlayRoot;
+      if (!root || root._statusAnchorBound || typeof root.addEventListener !== 'function') return;
+      root._statusAnchorBound = true;
+      const remember = e => {
+        const target = e.target;
+        if (!target?.closest || target.closest('.overlay-status')) return;
+        let block = target.closest('.studio-pinned-head, .studio-rail, .studio-top-bar, .preset-box .visual-actions, .visual-actions, .quick-layout-row, .seg-group, .lrc-status-card, .visual-field, .settings-search-box');
+        if (block?.classList.contains('visual-field') && block.parentElement?.matches?.('.visual-grid, .settings-group-list, .obs-size-row')) {
+          block = block.parentElement;
+        }
+        if (block?.classList.contains('seg-group') && block.parentElement?.matches?.('.obs-preview-head')) block = block.parentElement;
+        if (block) this._statusAnchor = block;
+      };
+      root.addEventListener('pointerdown', remember, true);
+      root.addEventListener('focusin', remember, true);
+    }
+
+    placeOverlayStatus() {
+      const status = this.overlayStatusEl;
+      const anchor = this._statusAnchor;
+      if (!status || !this.overlayRoot) return;
+      // A block that is now hidden (closed editor, collapsed section) would hide the status too: fall back to the preview header, or the end of the card.
+      const visible = anchor?.isConnected && this.overlayRoot.contains?.(anchor) && anchor.getClientRects?.().length > 0;
+      if (!visible) {
+        const head = this.obsPreviewHead;
+        if (head?.isConnected && head.getClientRects?.().length > 0) {
+          if (head.nextElementSibling !== status) head.after(status);
+        } else if (this.overlayRoot.lastElementChild !== status) {
+          this.overlayRoot.append(status);
+        }
+        return;
+      }
+      if (anchor.nextElementSibling !== status) anchor.after(status);
     }
 
     updateCurrentTrack(track) {
@@ -906,7 +945,7 @@
     }
 
     field(parent, group, key, label, type, extra, opts = {}) {
-      const row = make('label', 'visual-field');
+      const row = make('label', type === 'checkbox' ? 'visual-field is-check' : 'visual-field');
       if (opts?.proOnly) row.setAttribute('data-pro-only', '1');
       row.append(make('span', '', label));
       let control, numInput = null;
@@ -939,7 +978,7 @@
         row.append(control);
       }
       parent.append(row);
-      const entry = { group, key, control, type, numInput, row };
+      const entry = { group, key, control, type, numInput, row, searchLabel: opts?.searchLabel || '' };
       this.fields.push(entry);
       this.fieldMap.set(group + '.' + key, entry);
 
@@ -1233,20 +1272,36 @@
         });
       }
 
+      // Actions on a saved item appear once one is picked; until then a line says what to do.
+      const hint = make('p', 'visual-help preset-hint');
       const syncButtons = () => {
-        const hasSel = Boolean(select.value && Object.hasOwn(this.config?.[collection] || {}, select.value));
-        applyBtn.disabled = !hasSel;
-        updateSelected.disabled = !hasSel;
-        remove.disabled = !hasSel;
-        if (copyThemeUrlBtn) copyThemeUrlBtn.disabled = !hasSel;
+        const items = this.config?.[collection] || {};
+        const hasSel = Boolean(select.value && Object.hasOwn(items, select.value));
+        for (const b of [applyBtn, updateSelected, remove, copyThemeUrlBtn]) {
+          if (!b) continue;
+          b.disabled = !hasSel;
+          b.hidden = !hasSel;
+        }
+        hint.hidden = hasSel;
+        const empty = Object.keys(items).length === 0;
+        select.hidden = empty;
+        hint.textContent = empty
+          ? (theme ? tr('preset.hint.empty_theme', null, 'Тем пока нет. Введите имя ниже и сохраните текущие настройки как тему.')
+            : tr('preset.hint.empty_preset', null, 'Пресетов пока нет. Введите имя ниже и сохраните текущие настройки как пресет.'))
+          : (theme ? tr('preset.hint.pick_theme', null, 'Выберите тему в списке, чтобы применить, обновить, скопировать ссылку или удалить её.')
+            : tr('preset.hint.pick_preset', null, 'Выберите пресет в списке, чтобы применить, обновить или удалить его.'));
       };
       select.addEventListener('change', syncButtons);
       this.pickers.push({ collection, select, syncButtons });
-      row.append(select, applyBtn, updateSelected, remove);
+      row.append(select, applyBtn, updateSelected);
       if (copyThemeUrlBtn) row.append(copyThemeUrlBtn);
+      // Deleting stands apart from applying and updating.
+      remove.classList.add('preset-delete');
+      row.append(remove);
       const saveRow = make('div', 'visual-actions');
       saveRow.append(name, saveNew);
-      wrap.append(row, saveRow, undoBar);
+      wrap.append(row, hint, saveRow, undoBar);
+      syncButtons();
       if (theme) {
         this.themeConflictBar = make('div', 'visual-undo-bar theme-conflict-bar');
         this.themeConflictBar.hidden = true;
@@ -1455,9 +1510,11 @@
       tabObs.setAttribute('role', 'tab'); tabWin.setAttribute('role', 'tab');
       tabObs.setAttribute('aria-selected', 'true'); tabWin.setAttribute('aria-selected', 'false');
       subTabs.append(tabObs, tabWin);
+      // Search covers both sub-tabs, so it sits above them.
+      this.effectLab?.mountSearchAndPins(overlayHost);
       overlayHost.append(subTabs);
 
-      const obsPane = make('div', 'overlay-subpane');
+      const obsPane = make('div', 'overlay-subpane obs-pane');
       const winPane = make('div', 'overlay-subpane');
       winPane.hidden = true;
       overlayHost.append(obsPane, winPane);
@@ -1476,13 +1533,16 @@
       this.switchOverlaySub = switchSub;
       tabObs.addEventListener('click', () => switchSub('obs'));
       tabWin.addEventListener('click', () => switchSub('windows'));
-      this.effectLab?.mountSearchAndPins(overlayHost);
 
-      // ── 2A. OBS PANE (Minimal first-run card: Enable, URL, Size, Preview + Quick Layout) ──
+      // ── 2A. OBS PANE: one card, top to bottom: on/off, the OBS source, the preview, the composition ──
       this.obsSyncDiag = make('div', 'sync-diag-line');
       obsPane.append(this.obsSyncDiag);
       const obsEssential = make('div', 'overlay-card');
       this.field(obsEssential, 'overlay', 'enabled', tr('obs.enable', null, 'Включить оверлей OBS'), 'checkbox');
+
+      // The link and the size the Browser Source in OBS needs.
+      const sourceGroup = make('div', 'obs-card-group');
+      sourceGroup.append(make('div', 'card-subhead', tr('obs.group.source', null, 'Источник Browser Source в OBS')));
       const link = make('input', 'visual-url');
       link.type = 'url';
       link.value = overlayLink;
@@ -1496,53 +1556,85 @@
           link.focus(); link.select(); this.setStatusText(tr('obs.copy_url', null, 'Выделена ссылка для копирования.'));
         }
       });
-      const previewButton = this.button(tr('obs.preview', null, 'Предпросмотр'), () => this.togglePreview(previewButton));
+      linkRow.append(link, copyButton);
+      const sizeRow = make('div', 'obs-size-row');
+      this.field(sizeRow, 'overlay', 'width', tr('obs.width', null, 'Ширина, px'), 'number', [240, 3840, 10]);
+      this.field(sizeRow, 'overlay', 'height', tr('obs.height', null, 'Высота, px'), 'number', [160, 2160, 10]);
+      sourceGroup.append(linkRow, sizeRow);
+
+      // Preview: two labelled switches, what the panel shows and which sound drives it.
+      const previewGroup = make('div', 'obs-card-group');
+      const previewHead = make('div', 'obs-preview-head');
+      this.obsPreviewHead = previewHead;
+      const segGroup = (label, buttons) => {
+        const group = make('div', 'seg-group');
+        const seg = make('div', 'seg-control');
+        seg.setAttribute('role', 'group');
+        seg.setAttribute('aria-label', label);
+        seg.append(...buttons);
+        group.append(make('span', 'seg-label', label), seg);
+        return group;
+      };
+      const previewOffButton = this.button(tr('obs.preview_off', null, 'Скрыт'), () => {
+        if (!this.preview.hidden) this.closePreview();
+      });
+      const previewButton = this.button(tr('obs.preview_view', null, 'Просмотр'), () => {
+        if (this.preview.hidden) this.togglePreview(previewButton, false);
+        else if (this.editActive) this.togglePreviewEditor();
+      });
+      const editorBtn = this.button(tr('obs.layout_editor', null, 'Редактор размещения'), () => {
+        if (!this.editActive) this.togglePreviewEditor();
+      });
+      this.previewOffButton = previewOffButton;
       this.previewButton = previewButton;
-      previewButton.setAttribute('aria-expanded', 'false');
-      const demoButton = this.button(tr('obs.signal_live', null, 'Сигнал: Живой'), () => this.toggleDemoScene());
-      this.demoButton = demoButton;
-      demoButton.setAttribute('aria-pressed', 'false');
-      demoButton.title = tr('obs.signal_live', null, 'Переключить сигнал предпросмотра: Живой или Демо с тестовым треком');
-      const editorBtn = this.button(tr('obs.layout_editor', null, 'Редактор размещения'), () => this.togglePreviewEditor());
       this.editorButton = editorBtn;
-      editorBtn.setAttribute('aria-pressed', 'false');
+      previewButton.setAttribute('aria-expanded', 'false');
+      const signalLiveButton = this.button(tr('obs.signal.live', null, 'Живой звук'), () => {
+        if (this.demoActive) this.toggleDemoScene();
+      });
+      const demoButton = this.button(tr('obs.signal.demo', null, 'Демо-трек'), () => {
+        if (!this.demoActive) this.toggleDemoScene();
+      });
+      demoButton.title = tr('obs.signal.demo_title', null, 'Тестовый трек только в предпросмотре, эфир OBS не меняется');
+      this.signalLiveButton = signalLiveButton;
+      this.demoButton = demoButton;
+      previewHead.append(
+        segGroup(tr('obs.preview', null, 'Предпросмотр'), [previewOffButton, previewButton, editorBtn]),
+        segGroup(tr('obs.signal', null, 'Сигнал'), [signalLiveButton, demoButton]),
+      );
+      previewGroup.append(previewHead);
+
+      // View controls belong to the canvas: they live in its toolbar below.
       const zoomGroup = make('div', 'studio-zoom-group');
-      zoomGroup.hidden = true;
       this.zoomGroup = zoomGroup;
-      const zoomOutBtn = this.iconButton('minus', 'Уменьшить окно редактора', () => this.stepPreviewZoom(-1));
-      const zoomBtn = this.button(tr('obs.zoom_fit', null, 'Масштаб: Вписать'), () => this.togglePreviewZoom());
-      this.zoomButton = zoomBtn;
-      zoomBtn.hidden = true;
+      const zoomOutBtn = this.iconButton('minus', tr('obs.zoom_out', null, 'Уменьшить холст'), () => this.stepPreviewZoom(-1));
       const zoomSel = make('select', 'ctrl-select studio-step-sel');
       setOptions(zoomSel, ZOOM_PRESET_OPTIONS);
       zoomSel.value = 'fit';
-      zoomSel.setAttribute('aria-label', 'Масштаб окна редактора');
+      zoomSel.setAttribute('aria-label', tr('obs.zoom', null, 'Масштаб'));
       zoomSel.addEventListener('change', () => this.setPreviewZoom(zoomSel.value));
       this.zoomSelect = zoomSel;
-      const zoomInBtn = this.iconButton('plus', 'Увеличить окно редактора', () => this.stepPreviewZoom(1));
-      const tallBtn = this.button('Окно: Авто', () => {
+      const zoomInBtn = this.iconButton('plus', tr('obs.zoom_in', null, 'Увеличить холст'), () => this.stepPreviewZoom(1));
+      const tallBtn = this.button(tr('obs.tall', null, 'Высокий холст'), () => {
         this.previewTall = !this.previewTall;
         tallBtn.setAttribute('aria-pressed', String(this.previewTall));
         tallBtn.classList.toggle('is-on', this.previewTall);
-        tallBtn.textContent = this.previewTall ? 'Окно: Большое' : 'Окно: Авто';
         this.preview?.classList.toggle('is-tall', this.previewTall);
         this.updatePreviewSize();
       });
-      tallBtn.title = 'Увеличить высоту окна редактора размещения';
+      tallBtn.setAttribute('aria-pressed', String(Boolean(this.previewTall)));
+      tallBtn.classList.toggle('is-on', Boolean(this.previewTall));
+      tallBtn.title = tr('obs.tall_title', null, 'Растянуть холст по высоте');
       this.previewTallBtn = tallBtn;
-      zoomGroup.append(zoomOutBtn, zoomBtn, zoomSel, zoomInBtn, tallBtn);
-      linkRow.append(link, copyButton);
-      const previewRow = make('div', 'visual-actions');
-      previewRow.append(previewButton, demoButton, editorBtn, zoomGroup);
-      obsEssential.append(linkRow, previewRow);
+      zoomGroup.append(make('span', 'studio-bar-label', tr('obs.zoom', null, 'Масштаб')), zoomOutBtn, zoomSel, zoomInBtn, tallBtn);
 
       this.draftBar = make('div', 'obs-draft-bar');
       this.draftBar.hidden = true;
-      obsEssential.append(this.draftBar);
+      previewGroup.append(this.draftBar);
 
       this.previewHint = make('div', 'preview-live-hint');
       this.previewHint.hidden = true;
-      obsEssential.append(this.previewHint);
+      previewGroup.append(this.previewHint);
 
       // 3-Column OBS Layout Studio (Pinned Theme/Publish Header + Top Toolbar + Left Elements/Locks + Center Canvas + Right Inspector)
       this.studioWrap = make('div', 'obs-studio-shell');
@@ -1560,7 +1652,9 @@
       for (const [mode, name, tip] of ALIGN_BUTTONS) {
         this.studioAlignGroup.append(this.iconButton(name, tip, () => this.sendStudioCmd({ cmd: 'align', mode })));
       }
-      this.studioTopBar.append(this.studioContextPill, this.studioUndoBtn, this.studioRedoBtn, this.studioAlignGroup, this.studioGridControls);
+      this.studioEditTools = make('div', 'studio-edit-tools');
+      this.studioEditTools.append(this.studioUndoBtn, this.studioRedoBtn, this.studioAlignGroup, this.studioGridControls);
+      this.studioTopBar.append(this.studioContextPill, this.studioEditTools, zoomGroup);
 
       this.studioWorkspace = make('div', 'obs-studio-workspace');
       this.studioWorkspace.dataset.mobileDrawer = 'none';
@@ -1598,21 +1692,16 @@
       this.studioNarrowBar = make('div', 'studio-narrow-bar');
       this.studioNarrowBar.hidden = true;
       this.studioWrap.append(this.studioPinnedHead, this.studioTopBar, this.studioWorkspace, this.studioNarrowBar);
-      obsEssential.append(this.studioWrap);
+      previewGroup.append(this.studioWrap);
+      this.syncPreviewModeButtons();
       if (typeof ResizeObserver === 'function') {
         this.previewResizeObserver = new ResizeObserver(() => this.updatePreviewSize());
         this.previewResizeObserver.observe(this.preview);
       }
 
-      const obsDims = this.grid(obsEssential);
-      this.field(obsDims, 'overlay', 'width', tr('obs.width', null, 'Ширина источника OBS (px)'), 'number', [240, 3840, 10]);
-      this.field(obsDims, 'overlay', 'height', tr('obs.height', null, 'Высота источника OBS (px)'), 'number', [160, 2160, 10]);
-      this.field(obsDims, 'overlay', 'size', 'Общий масштаб', 'range', [.25, 4.0]);
-      this.field(obsDims, 'overlay', 'opacity', 'Непрозрачность', 'range', [0, 1]);
-      this.field(obsDims, 'overlay', 'autoHide', 'Автоскрытие в тишине', 'checkbox');
-      this.field(obsDims, 'overlay', 'hideDelay', 'Задержка скрытия (с)', 'number', [0, 120, 1]);
-
-      // Quick 4 OBS layouts + collapsible "Все компоновки"
+      // Composition: which elements make up the scene and how large and opaque it is.
+      const layoutGroup = make('div', 'obs-card-group');
+      layoutGroup.append(make('div', 'card-subhead', tr('obs.group.layout', null, 'Компоновка')));
       const quickRow = make('div', 'quick-layout-row');
       this.quickModeBtns = [];
       const quickObsLocalized = [
@@ -1634,47 +1723,63 @@
         quickRow.append(b);
         this.quickModeBtns.push(b);
       }
-      obsEssential.append(quickRow, this.makeProLinkRow(obsPane));
+      layoutGroup.append(quickRow);
+      const layoutGrid = this.grid(layoutGroup);
+      this.field(layoutGrid, 'overlay', 'mode', 'Все компоновки OBS', 'select', obsModes);
+      this.field(layoutGrid, 'overlay', 'size', 'Общий масштаб', 'range', [.25, 4.0]);
+      this.field(layoutGrid, 'overlay', 'opacity', 'Непрозрачность', 'range', [0, 1]);
+      obsEssential.append(sourceGroup, previewGroup, layoutGroup, this.makeProLinkRow(obsPane));
       obsPane.append(obsEssential);
 
-      // Single unified OBS Typography & Text Wrap panel (essential controls in Standard; detailed typography in Pro)
+      // Text and typography: four groups, each a single list, so the order never depends on the panel width.
+      const subgroup = (host, title, { proOnly = false } = {}) => {
+        const box = make('div', 'settings-group');
+        if (proOnly) box.setAttribute('data-pro-only', '1');
+        box.append(make('div', 'settings-group-title', title));
+        const list = make('div', 'settings-group-list');
+        box.append(list);
+        host.append(box);
+        return list;
+      };
       const typoSec = this.section(obsPane, tr('obs.sec.typo', null, 'Текст и типографика OBS'));
-      const typo = this.grid(typoSec);
-      this.field(typo, 'overlay', 'textScale', 'Размер текста', 'range', [.4, 4.0]);
-      this.field(typo, 'overlay', 'textWrap', 'Длинное название', 'select', TEXT_WRAP_OPTIONS);
-      this.field(typo, 'overlay', 'font', 'Шрифт', 'select', fonts);
-      this.field(typo, 'overlay', 'textAlign', 'Выравнивание', 'select', TEXT_ALIGN_OPTIONS);
-      this.field(typo, 'overlay', 'textValign', 'По вертикали', 'select', TEXT_VALIGN_OPTIONS);
-      this.field(typo, 'overlay', 'textAnimation', 'Появление трека', 'select', [
+      const typoGroups = make('div', 'settings-groups');
+      typoSec.append(typoGroups);
+      const fontList = subgroup(typoGroups, tr('obs.group.font', null, 'Шрифт и размер'));
+      this.field(fontList, 'overlay', 'font', 'Шрифт', 'select', fonts);
+      this.field(fontList, 'overlay', 'fontWeight', 'Жирность', 'select', FONT_WEIGHT_OPTIONS, { proOnly: true });
+      this.field(fontList, 'overlay', 'textTransform', 'Регистр', 'select', TEXT_TRANSFORM_OPTIONS, { proOnly: true });
+      this.field(fontList, 'overlay', 'textScale', 'Размер текста', 'range', [.4, 4.0]);
+      this.field(fontList, 'overlay', 'titleScale', 'Размер названия', 'range', [.4, 4.0], { proOnly: true });
+      this.field(fontList, 'overlay', 'artistScale', 'Размер исполнителя', 'range', [.4, 4.0], { proOnly: true });
+      this.field(fontList, 'overlay', 'lineHeight', 'Межстрочный интервал', 'number', [.85, 2.2, .05], { proOnly: true });
+      this.field(fontList, 'overlay', 'letterSpacing', 'Межбуквенный интервал', 'number', [-.12, .35, .005], { proOnly: true });
+      const colorList = subgroup(typoGroups, tr('obs.group.color', null, 'Цвет и обводка'));
+      this.field(colorList, 'overlay', 'text', 'Цвет заголовка', 'color');
+      this.field(colorList, 'overlay', 'accent', 'Цвет исполнителя', 'color');
+      for (const [key, label] of [
+        ['gradientText', 'Градиент названия'], ['adaptiveContrast', 'Контрастный контур'], ['textShadow', 'Мягкая тень'],
+      ]) this.field(colorList, 'overlay', key, label, 'checkbox');
+      const placeList = subgroup(typoGroups, tr('obs.group.text_layout', null, 'Расположение текста'));
+      this.field(placeList, 'overlay', 'trackLayout', 'Компоновка трека', 'select', TRACK_LAYOUT_OPTIONS, { proOnly: true });
+      this.field(placeList, 'overlay', 'textAlign', 'Выравнивание', 'select', TEXT_ALIGN_OPTIONS);
+      this.field(placeList, 'overlay', 'textValign', 'По вертикали', 'select', TEXT_VALIGN_OPTIONS);
+      this.field(placeList, 'overlay', 'textWrap', 'Длинное название', 'select', TEXT_WRAP_OPTIONS);
+      this.field(placeList, 'overlay', 'textMaxLines', 'Макс. строк', 'select', TEXT_MAX_LINES_OPTIONS, { proOnly: true });
+      this.field(placeList, 'overlay', 'textPadding', 'Внутренние поля (px)', 'number', [0, 32, 1], { proOnly: true });
+      this.field(placeList, 'overlay', 'textAnimation', 'Появление трека', 'select', [
         ['rise', 'Сдвиг и затухание'], ['fade', 'Плавная смена'], ['letters', 'По буквам'], ['none', 'Мгновенно'],
       ]);
-      this.field(typo, 'overlay', 'text', 'Цвет заголовка', 'color');
-      this.field(typo, 'overlay', 'accent', 'Цвет исполнителя', 'color');
-      this.field(typo, 'overlay', 'branding', 'Подпись', 'text');
-      this.field(typo, 'overlay', 'message', 'Сообщение паузы / начала', 'text');
-      this.field(typo, 'overlay', 'viewerLang', 'Язык подписей для зрителей OBS', 'select', [
+      const captionList = subgroup(typoGroups, tr('obs.group.captions', null, 'Надписи'));
+      this.field(captionList, 'overlay', 'branding', 'Подпись', 'text');
+      this.field(captionList, 'overlay', 'message', 'Сообщение паузы / начала', 'text');
+      this.field(captionList, 'overlay', 'viewerLang', 'Язык подписей для зрителей OBS', 'select', [
         ['inherit', 'Как в приложении'], ['ru', 'Русский'], ['en', 'English'],
         ['ko', '한국어'], ['ja', '日本語'], ['zh-Hans', '简体中文'],
       ]);
-      // Pro-only detailed typography controls
-      this.field(typo, 'overlay', 'fontWeight', 'Жирность', 'select', FONT_WEIGHT_OPTIONS, { proOnly: true });
-      this.field(typo, 'overlay', 'textMaxLines', 'Макс. строк', 'select', TEXT_MAX_LINES_OPTIONS, { proOnly: true });
-      this.field(typo, 'overlay', 'trackLayout', 'Компоновка трека', 'select', TRACK_LAYOUT_OPTIONS, { proOnly: true });
-      this.field(typo, 'overlay', 'textTransform', 'Регистр', 'select', TEXT_TRANSFORM_OPTIONS, { proOnly: true });
-      this.field(typo, 'overlay', 'titleScale', 'Размер названия', 'range', [.4, 4.0], { proOnly: true });
-      this.field(typo, 'overlay', 'artistScale', 'Размер исполнителя', 'range', [.4, 4.0], { proOnly: true });
-      this.field(typo, 'overlay', 'lineHeight', 'Межстрочный интервал', 'number', [.85, 2.2, .05], { proOnly: true });
-      this.field(typo, 'overlay', 'letterSpacing', 'Межбуквенный интервал', 'number', [-.12, .35, .005], { proOnly: true });
-      this.field(typo, 'overlay', 'textPadding', 'Внутренние поля (px)', 'number', [0, 32, 1], { proOnly: true });
-      const typoFlags = this.grid(typoSec);
-      for (const [key, label] of [
-        ['gradientText', 'Градиент названия'], ['adaptiveContrast', 'Контрастный контур'], ['textShadow', 'Мягкая тень'],
-      ]) this.field(typoFlags, 'overlay', key, label, 'checkbox');
 
-      // OBS Performance & Layouts (FPS, profile & collapsed All Layouts in Standard; anchor/gap/renderScale in Pro)
-      const allLayoutsSec = this.section(obsPane, tr('obs.sec.layouts', null, 'Все компоновки и качество OBS'), false);
+      // Output quality and how the composition is anchored (FPS and profile in Standard; the rest in Pro)
+      const allLayoutsSec = this.section(obsPane, tr('obs.sec.layouts', null, 'Качество и привязка OBS'), false);
       const allLayouts = this.grid(allLayoutsSec);
-      this.field(allLayouts, 'overlay', 'mode', 'Все компоновки OBS', 'select', obsModes);
       this.field(allLayouts, 'overlay', 'profile', 'Профиль качества OBS', 'select', obsProfiles);
       this.field(allLayouts, 'overlay', 'fps', 'Лимит FPS OBS', 'number', [15, 120, 1]);
       this.field(allLayouts, 'overlay', 'renderScale', 'Качество разрешения OBS', 'range', [.5, 1.5, .05], { proOnly: true });
@@ -1692,7 +1797,7 @@
       }));
       allLayoutsSec.append(resetObsProfileRow);
 
-      // Essential OBS Design & Composition in Standard; secondary flags in Pro
+      // Look and contents: the style source, then one "Show in OBS" list instead of "Show …" on every line
       const designSec = this.section(obsPane, tr('obs.sec.design', null, 'Оформление и состав OBS'), false);
       const design = this.grid(designSec);
       this.appearanceCtrl = this.field(design, 'overlay', 'appearanceMode', 'Стиль и цвет OBS', 'select', [
@@ -1702,26 +1807,50 @@
       this.field(design, 'overlay', 'palette', 'Палитра OBS', 'select', [...inherit, ...paletteOptions]);
       this.overlayCustomColors = this.grid(designSec);
       this.colorFields(this.overlayCustomColors, 'overlay');
-      const metaGrid = this.grid(designSec);
-      for (const [key, label] of [
-        ['showOrb', 'Показывать сферу'], ['showTitle', 'Показывать название'], ['showArtist', 'Показывать исполнителя'],
-        ['showCover', 'Показывать обложку'], ['showLogo', 'Показывать подпись'], ['showLyrics', 'Показывать текст песни'],
-      ]) this.field(metaGrid, 'overlay', key, label, 'checkbox');
-      for (const [key, label] of [
-        ['showGenre', 'Показывать жанр'],
-        ['showEffects', 'Показывать эффекты'], ['hideDetails', 'Скрыть подробности'],
-        ['showVersion', 'Показывать версию'], ['showNcsParticles', 'Частицы в NCS Mode'],
-        ['allowMelodyInObs', 'Показывать совпадения по мелодии в OBS (версия неизвестна)'],
-      ]) this.field(metaGrid, 'overlay', key, label, 'checkbox', null, { proOnly: true });
+      const showBox = make('div', 'settings-group');
+      showBox.append(make('div', 'settings-group-title', tr('obs.group.show', null, 'Показывать в OBS')));
+      const metaGrid = this.grid(showBox);
+      designSec.append(showBox);
+      for (const [key, label, full] of [
+        ['showOrb', 'Сферу', 'Показывать сферу'], ['showTitle', 'Название', 'Показывать название'],
+        ['showArtist', 'Исполнителя', 'Показывать исполнителя'], ['showCover', 'Обложку', 'Показывать обложку'],
+        ['showLogo', 'Подпись', 'Показывать подпись'], ['showLyrics', 'Текст песни', 'Показывать текст песни'],
+      ]) this.field(metaGrid, 'overlay', key, label, 'checkbox', null, { searchLabel: full });
+      for (const [key, label, full] of [
+        ['showGenre', 'Жанр', 'Показывать жанр'], ['showEffects', 'Эффекты', 'Показывать эффекты'],
+        ['showVersion', 'Версию', 'Показывать версию'],
+        ['allowMelodyInObs', 'Совпадения по мелодии (версия неизвестна)', 'Показывать совпадения по мелодии в OBS (версия неизвестна)'],
+      ]) this.field(metaGrid, 'overlay', key, label, 'checkbox', null, { proOnly: true, searchLabel: full });
+      const extraFlags = this.grid(designSec);
+      this.field(extraFlags, 'overlay', 'hideDetails', 'Скрыть подробности', 'checkbox', null, { proOnly: true });
+      this.field(extraFlags, 'overlay', 'showNcsParticles', 'Частицы в NCS Mode', 'checkbox', null, { proOnly: true });
 
-      // LRC Card (available in Standard so streamers can load synced lyrics immediately)
+      // LRC: status, which track the file is for, the file itself, then the timing fix
       const lyricPanel = this.section(obsPane, tr('obs.sec.lrc', null, 'Синхронизированный текст LRC'), false);
       this.lrcCard = make('div', 'lrc-status-card');
       lyricPanel.append(this.lrcCard);
+      const lrcTrack = make('div', 'settings-group');
+      lrcTrack.append(
+        make('div', 'settings-group-title', tr('obs.lrc.track', null, 'Трек для файла')),
+        make('p', 'visual-help', tr('obs.lrc.track_hint', null, 'Необязательно. Пустые поля берутся из тегов файла или из играющего трека.')),
+      );
+      const lrcTrackRow = make('div', 'obs-size-row');
+      const textInput = (label) => {
+        const row = make('label', 'visual-field');
+        const input = make('input', 'visual-name');
+        input.type = 'text';
+        row.append(make('span', '', label), input);
+        lrcTrackRow.append(row);
+        return input;
+      };
+      const lyricTitle = textInput('Название песни');
+      const lyricArtist = textInput('Исполнитель');
+      lrcTrack.append(lrcTrackRow);
+      lyricPanel.append(lrcTrack);
       const upload = make('input', 'hidden-input');
       upload.type = 'file'; upload.accept = '.lrc,text/plain'; upload.setAttribute('aria-label', 'Файл LRC');
       const lrcActions = make('div', 'visual-actions');
-      this.lrcUploadBtn = this.button('Загрузить файл LRC', () => upload.click(), 'primary');
+      this.lrcUploadBtn = this.button('Загрузить файл LRC', () => upload.click());
       this.lrcClearBtn = this.button('Очистить LRC', () => {
         if (this.lrcClearBtn.dataset.confirmPending !== '1') {
           this.lrcClearBtn.dataset.confirmPending = '1';
@@ -1741,14 +1870,6 @@
       lrcActions.append(upload, this.lrcUploadBtn, this.lrcClearBtn);
       lyricPanel.append(lrcActions);
       this.field(lyricPanel, 'overlay', 'lyricsOffset', 'Коррекция синхронизации (с)', 'number', [-120, 120, .1]);
-      const manualLrcDetails = this.section(lyricPanel, 'Указать трек вручную / исправить теги');
-      const lyricTitle = make('input', 'visual-name');
-      lyricTitle.placeholder = 'Название песни'; lyricTitle.setAttribute('aria-label', 'Название песни');
-      const lyricArtist = make('input', 'visual-name');
-      lyricArtist.placeholder = 'Исполнитель'; lyricArtist.setAttribute('aria-label', 'Исполнитель');
-      const manualLrcRow = make('div', 'visual-actions');
-      manualLrcRow.append(lyricTitle, lyricArtist);
-      manualLrcDetails.append(manualLrcRow);
       const storeLyrics = async (clear = false) => {
         try {
           const file = upload.files[0];
@@ -1769,35 +1890,23 @@
       };
       upload.addEventListener('change', () => { if (upload.files[0]) storeLyrics(false); });
 
-      const timing = this.grid(this.section(obsPane, tr('obs.sec.timing', null, 'Источник музыки для OBS'), false, { proOnly: true }));
-      this.field(timing, 'overlay', 'musicOnly', 'Только музыкальный выход (OBS)', 'checkbox');
-      this.deviceControl = this.field(timing, 'overlay', 'musicDevice', 'Выход для музыки', 'select', this.deviceChoices);
-      timing.parentElement.append(make('p', 'visual-help', 'Фильтр «Только музыкальный выход» применяется только к OBS. Тестовый демосигнал и виджет рабочего стола работают независимо от него.'));
+      // When the overlay hides, and which sound it listens to (the music output filter is Pro)
+      const timingSec = this.section(obsPane, tr('obs.sec.timing', null, 'Скрытие и источник музыки'), false);
+      const timing = this.grid(timingSec);
+      this.field(timing, 'overlay', 'autoHide', 'Автоскрытие в тишине', 'checkbox');
+      this.field(timing, 'overlay', 'hideDelay', 'Задержка скрытия (с)', 'number', [0, 120, 1]);
+      this.field(timing, 'overlay', 'musicOnly', 'Только музыкальный выход (OBS)', 'checkbox', null, { proOnly: true });
+      this.deviceControl = this.field(timing, 'overlay', 'musicDevice', 'Выход для музыки', 'select', this.deviceChoices, { proOnly: true });
+      const musicHelp = make('p', 'visual-help', 'Фильтр «Только музыкальный выход» применяется только к OBS. Тестовый демосигнал и виджет рабочего стола работают независимо от него.');
+      musicHelp.setAttribute('data-pro-only', '1');
+      timingSec.append(musicHelp);
 
-      const themesSec = this.section(obsPane, tr('obs.sec.themes', null, 'Темы и сброс OBS'));
+      const themesSec = this.section(obsPane, tr('obs.sec.themes', null, 'Темы OBS'));
       this.presetControls(themesSec, true);
-      const resetRow = make('div', 'visual-actions');
-      const resetObsOffsetsBtn = this.button('Сбросить смещения', () => {
-        const resetPatch = {
-          placements: {
-            orb: { x: 0, y: 0 }, track: { x: 0, y: 0 }, brand: { x: 0, y: 0 },
-            message: { x: 0, y: 0 }, lyrics: { x: 0, y: 0 },
-          },
-          itemScales: { orb: 1, track: 1, brand: 1, message: 1, lyrics: 1 },
-          itemBoxes: {
-            orb: { w: 0, h: 0 }, track: { w: 0, h: 0 }, brand: { w: 0, h: 0 },
-            message: { w: 0, h: 0 }, lyrics: { w: 0, h: 0 },
-          },
-        };
-        if (this.isObsDraftMode()) {
-          this.stageObsDraft(resetPatch);
-          this.setStatusText('Смещения сброшены в черновике — нажмите «Применить в OBS».');
-          return;
-        }
-        Object.assign(this.config.overlay, resetPatch);
-        this.changed('overlay', true);
-        this.setStatusText('Смещения и размеры элементов OBS сброшены.');
-      }, 'danger-btn');
+
+      // A full reset stands alone, away from saving themes and from publishing.
+      const resetSec = this.section(obsPane, tr('obs.sec.reset', null, 'Сброс OBS'));
+      resetSec.append(make('p', 'visual-help', tr('obs.reset.hint', null, 'Возвращает все настройки OBS к исходным. Сохранённые темы останутся.')));
       const resetObsAllBtn = this.button('Сбросить настройки OBS', () => {
         if (resetObsAllBtn.dataset.confirmPending !== '1') {
           resetObsAllBtn.dataset.confirmPending = '1';
@@ -1822,8 +1931,9 @@
         this.config.overlay = {};
         this.changed('overlay', false);
       }, 'danger-btn');
-      resetRow.append(resetObsOffsetsBtn, resetObsAllBtn);
-      themesSec.append(resetRow);
+      const resetRow = make('div', 'visual-actions');
+      resetRow.append(resetObsAllBtn);
+      resetSec.append(resetRow);
 
       // ── 2B. WINDOWS & WALLPAPER PANE (1 Open/Show button + 1 Pin toggle!) ──
       const widgetCard = make('div', 'overlay-card');
@@ -2009,10 +2119,12 @@
       winPane.append(extraWindows);
 
       if (this.isSplit && this.overlayRoot) {
-        const overlayStatus = make('div', 'visual-status');
+        const overlayStatus = make('div', 'visual-status overlay-status');
         overlayStatus.setAttribute('role', 'status');
         this.overlayRoot.append(overlayStatus);
         this.statusEls.push(overlayStatus);
+        this.overlayStatusEl = overlayStatus;
+        this.trackStatusAnchor();
       }
       // Render pinned controls AFTER every Sphere, OBS & Widget field is registered!
       this.effectLab?.renderPins();
@@ -2291,7 +2403,7 @@
       this.demoActive = !this.demoActive;
       this.demoButton?.setAttribute('aria-pressed', String(this.demoActive));
       this.demoButton?.classList.toggle('is-on', this.demoActive);
-      if (this.demoButton) this.demoButton.textContent = this.demoActive ? tr('obs.signal_demo', null, 'Сигнал: Демо') : tr('obs.signal_live', null, 'Сигнал: Живой');
+      this.syncPreviewModeButtons();
       if (this.demoActive && this.preview.hidden && this.previewButton) {
         this.togglePreview(this.previewButton, this.editActive);
         return;
@@ -2317,7 +2429,8 @@
     renderStudioControls() {
       if (!this.studioWrap || !this.config) return;
       const showStudio = Boolean(!this.preview?.hidden && this.editActive);
-      this.studioTopBar.hidden = !showStudio;
+      this.studioTopBar.hidden = Boolean(this.preview?.hidden);
+      if (this.studioEditTools) this.studioEditTools.hidden = !showStudio;
       this.studioLeftRail.hidden = !showStudio;
       this.studioRightRail.hidden = !showStudio;
       if (this.studioMobileBar) this.studioMobileBar.hidden = !showStudio;
@@ -2349,7 +2462,9 @@
       setOptions(stepSel, [['2', '2%'], ['5', '5%'], ['10', '10%'], ['15', '15%'], ['20', '20%']]);
       stepSel.value = String(model.editorGridSize || 5);
       stepSel.addEventListener('change', () => this.sendStudioCmd({ cmd: 'editor-opt', key: 'editorGridSize', val: Number(stepSel.value) }));
-      this.studioGridControls.replaceChildren(...gridNodes, stepSel);
+      const stepLabel = make('label', 'studio-step-label');
+      stepLabel.append(make('span', 'studio-bar-label', tr('obs.grid_step', null, 'Шаг сетки')), stepSel);
+      this.studioGridControls.replaceChildren(...gridNodes, stepLabel);
 
       // Left Rail: Canvas Elements + Multi-Select + Lock buttons
       const labels = { orb: 'Сфера', track: 'Карточка трека', lyrics: 'Текст песни', brand: 'Подпись', message: 'Сообщение' };
@@ -2374,9 +2489,14 @@
         row.append(pick, lockBtn);
         return row;
       });
+      if (!this.resetPlacementsBtn) {
+        this.resetPlacementsBtn = this.button(tr('obs.reset_places', null, 'Сбросить положения'), () => this.resetObsOffsets(), 'studio-rail-reset');
+        this.resetPlacementsBtn.title = tr('obs.reset_places_title', null, 'Вернуть все элементы на исходные места и размеры');
+      }
       this.studioLeftRail.replaceChildren(
         make('div', 'studio-rail-title', 'Элементы (Shift — несколько)'),
         ...elRows,
+        this.resetPlacementsBtn,
       );
 
       // Right Rail: Selected Element Inspector (X, Y, Width, Height, Scale, Text Formatting, Jump to Advanced Settings)
@@ -2678,13 +2798,67 @@
     }
 
     scrollToStudioCanvas() {
-      const target = this.preview || this.studioWrap;
+      // The pinned head is sticky: scrolling to it keeps the canvas toolbar visible right below it.
+      const target = (this.studioPinnedHead && !this.studioPinnedHead.hidden) ? this.studioPinnedHead : (this.studioWrap || this.preview);
       if (!target || typeof target.scrollIntoView !== 'function') return;
       const run = () => {
         try { target.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch { target.scrollIntoView(); }
       };
       if (typeof requestAnimationFrame === 'function') requestAnimationFrame(run);
       else run();
+    }
+
+    /** One zoom control: the list shows the real scale, «Вписать (34%)» or a value set by Ctrl+wheel. */
+    syncZoomSelect(scale) {
+      const sel = this.zoomSelect;
+      if (!sel) return;
+      const pct = Math.round(scale * 100);
+      const fitLabel = tr('obs.zoom_fit_pct', { pct }, `Вписать (${pct}%)`);
+      const opts = ZOOM_PRESET_OPTIONS.map(([v, l]) => [v, v === 'fit' && this.previewZoom === 'fit' ? fitLabel : l]);
+      const value = this.previewZoom === 'fit' ? 'fit' : String(pct);
+      if (!opts.some(([v]) => v === value)) opts.push([value, pct + '%']);
+      const sig = opts.map(o => o.join(':')).join('|');
+      if (sel._zoomSig !== sig) { setOptions(sel, opts); sel._zoomSig = sig; }
+      sel.value = value;
+    }
+
+    /** Preview mode (hidden, view, editor) and preview signal are segmented switches: exactly one button is on. */
+    syncPreviewModeButtons() {
+      const open = Boolean(this.preview && !this.preview.hidden);
+      const mode = !open ? 'off' : (this.editActive ? 'edit' : 'view');
+      for (const [btn, m] of [[this.previewOffButton, 'off'], [this.previewButton, 'view'], [this.editorButton, 'edit']]) {
+        if (!btn) continue;
+        btn.setAttribute('aria-pressed', String(mode === m));
+        btn.classList.toggle('is-on', mode === m);
+      }
+      for (const [btn, on] of [[this.signalLiveButton, !this.demoActive], [this.demoButton, Boolean(this.demoActive)]]) {
+        if (!btn) continue;
+        btn.setAttribute('aria-pressed', String(on));
+        btn.classList.toggle('is-on', on);
+      }
+    }
+
+    /** Puts every overlay element back to its default place, size and box (staged in the draft while editing). */
+    resetObsOffsets() {
+      const resetPatch = {
+        placements: {
+          orb: { x: 0, y: 0 }, track: { x: 0, y: 0 }, brand: { x: 0, y: 0 },
+          message: { x: 0, y: 0 }, lyrics: { x: 0, y: 0 },
+        },
+        itemScales: { orb: 1, track: 1, brand: 1, message: 1, lyrics: 1 },
+        itemBoxes: {
+          orb: { w: 0, h: 0 }, track: { w: 0, h: 0 }, brand: { w: 0, h: 0 },
+          message: { w: 0, h: 0 }, lyrics: { w: 0, h: 0 },
+        },
+      };
+      if (this.isObsDraftMode()) {
+        this.stageObsDraft(resetPatch);
+        this.setStatusText('Смещения сброшены в черновике — нажмите «Применить в OBS».');
+        return;
+      }
+      Object.assign(this.config.overlay, resetPatch);
+      this.changed('overlay', true);
+      this.setStatusText('Смещения и размеры элементов OBS сброшены.');
     }
 
     togglePreviewEditor() {
@@ -2694,6 +2868,13 @@
       if (this.preview.hidden && this.editActive && this.previewButton) {
         // Opens preview keeping current demoActive state intact!
         this.togglePreview(this.previewButton, true);
+        if (this.preview.hidden) {
+          // Panel preview is disabled: the editor did not open, so do not keep it marked as active.
+          this.editActive = false;
+          this.editorButton?.setAttribute('aria-pressed', 'false');
+          this.editorButton?.classList.remove('is-on');
+          this.syncPreviewModeButtons();
+        }
         return;
       }
       const frame = this.preview?.querySelector('iframe');
@@ -2705,6 +2886,7 @@
       this.renderStudioControls();
       this.updatePreviewSize();
       if (this.editActive) this.scrollToStudioCanvas();
+      this.syncPreviewModeButtons();
     }
 
     closeOrbPreview() {
@@ -2724,13 +2906,13 @@
       this.editActive = false;
       this.syncStudioWide(false);
       this._studioInspector = null;
-      if (this.zoomButton) this.zoomButton.hidden = true;
-      if (this.zoomGroup) this.zoomGroup.hidden = true;
       this.previewButton?.setAttribute('aria-expanded', 'false');
       this.editorButton?.setAttribute('aria-pressed', 'false');
       this.editorButton?.classList.remove('is-on');
       this.renderStudioControls();
       this.renderPreviewHint();
+      this.syncPreviewModeButtons();
+      this.placeOverlayStatus();
     }
 
     setPreviewZoom(next) {
@@ -2775,10 +2957,6 @@
       }
     }
 
-    togglePreviewZoom() {
-      this.setPreviewZoom(this.previewZoom === 'fit' ? '100' : 'fit');
-    }
-
     togglePreview(button, edit = false) {
       if (!this.preview.hidden) {
         this.closePreview();
@@ -2791,9 +2969,8 @@
       this.editActive = Boolean(edit);
       this.preview.hidden = false;
       this.preview.classList.toggle('is-resizable', this.editActive);
+      this.preview.classList.toggle('is-tall', Boolean(this.previewTall));
       if (this.studioWrap) this.studioWrap.hidden = false;
-      if (this.zoomButton) this.zoomButton.hidden = false;
-      if (this.zoomGroup) this.zoomGroup.hidden = false;
       button.setAttribute('aria-expanded', 'true');
       this.editorButton?.setAttribute('aria-pressed', String(this.editActive));
       this.editorButton?.classList.toggle('is-on', this.editActive);
@@ -2816,6 +2993,7 @@
         requestAnimationFrame(() => this.updatePreviewSize());
       }
       this.renderPreviewHint();
+      this.syncPreviewModeButtons();
       if (this.editActive) this.scrollToStudioCanvas();
     }
 
@@ -2843,7 +3021,7 @@
           iframe.style.height = srcH + 'px';
           iframe.style.transform = scale === 1 ? 'none' : `scale(${scale.toFixed(4)})`;
         }
-        if (this.zoomButton) this.zoomButton.textContent = `Масштаб: ${Math.round(scale * 100)}%`;
+        this.syncZoomSelect(scale);
       } else {
         this.preview.classList.remove('zoom-100');
         const candidates = [
@@ -2875,7 +3053,7 @@
           iframe.style.height = srcH + 'px';
           iframe.style.transform = `scale(${scale.toFixed(4)})`;
         }
-        if (this.zoomButton) this.zoomButton.textContent = `Масштаб: Вписать (${Math.round(scale * 100)}%)`;
+        this.syncZoomSelect(scale);
       }
       if (iframe?.contentWindow) {
         iframe.contentWindow.postMessage({ type: 'hearshape-preview-scale', scale }, location.origin);

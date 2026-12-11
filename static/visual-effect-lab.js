@@ -955,7 +955,7 @@
         if (!q) { results.hidden = true; results.replaceChildren(); return; }
         const hits = [];
         for (const entry of this.controls.fields) {
-          const label = entry.row?.querySelector('span')?.textContent || entry.key;
+          const label = entry.searchLabel || entry.row?.querySelector('span')?.textContent || entry.key;
           const hay = (label + ' ' + entry.key + ' ' + (SYNONYMS[entry.key] || '')).toLowerCase();
           if (hay.includes(q)) {
             hits.push({
@@ -1083,7 +1083,7 @@
           if (def) items.push({ key: k, label: def[1], jump: () => this.jumpToLayerField(pkey) });
         } else {
           const entry = this.controls.fieldMap.get(k);
-          if (entry) items.push({ key: k, label: entry.row?.querySelector('span')?.textContent || entry.key, jump: () => this.jumpToField(entry) });
+          if (entry) items.push({ key: k, label: entry.searchLabel || entry.row?.querySelector('span')?.textContent || entry.key, jump: () => this.jumpToField(entry) });
         }
       }
       for (const host of this.pinsHosts) {
