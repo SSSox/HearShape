@@ -338,6 +338,10 @@ Bug reports and pull requests are welcome; start with [CONTRIBUTING.md](CONTRIBU
 
 If HearShape is useful to you, you can support its author on [Ko-fi](https://ko-fi.com/sssox).
 
+## Acknowledgements
+
+HearShape was inspired by and started from [SongSnap](https://github.com/wjddusrb03/SongSnap), a real-time song recognizer for Windows by [wjddusrb03](https://github.com/wjddusrb03). Thank you for creating it and releasing it under the MIT License.
+
 ## License
 
-[MIT](LICENSE). Third-party dependency and model licenses are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). HearShape is independent of Shazam Entertainment Ltd. and Apple Inc.
+[MIT](LICENSE), with the SongSnap copyright notice kept alongside HearShape's. Third-party dependency and model licenses are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). HearShape is independent of Shazam Entertainment Ltd. and Apple Inc.
