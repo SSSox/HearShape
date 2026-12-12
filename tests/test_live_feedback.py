@@ -320,7 +320,7 @@ class StaleLookupTests(unittest.IsolatedAsyncioTestCase):
     async def test_the_label_names_the_stretch_that_was_really_analysed(self):
         state = fastapi_app.state
         asked = []
-        clip = (np.zeros(16000 * 6, dtype="<i2").tobytes(), 16000, 1)
+        clip = (np.zeros(16000 * 32, dtype="<i2").tobytes(), 16000, 1)  # a full buffer
         recognizer = mock.Mock()
         recognizer.recognize_file = mock.AsyncMock(return_value={"title": "KILLA", "artist": "YOASOBI"})
         recognizer.last_file_block_reason = ""
