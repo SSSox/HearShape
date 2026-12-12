@@ -481,7 +481,7 @@ class QuotaTests(RecognizerCase):
         self.assertEqual((await self.window(seed=1)).action, "match")
 
     def _next_check_in(self) -> float:
-        return self.rec.next_locked_recheck - time.monotonic()
+        return round(self.rec.next_locked_recheck - time.monotonic(), 6)  # drop float noise
 
     async def test_unheard_recheck_of_the_same_sound_is_not_repeated_within_seconds(self):
         await self._show_song()

@@ -36,7 +36,7 @@ class UnnamedSoundTests(RecognizerCase):
             self.rec.next_search_after_misses = self.rec.shazam_next_request = 0.0
             await self.window(seed=seed, **meta)
             if self.rec.next_search_after_misses:
-                found.append(self.rec.next_search_after_misses - time.monotonic())
+                found.append(round(self.rec.next_search_after_misses - time.monotonic(), 6))  # drop float noise
         return found
 
     async def test_sound_that_nothing_names_is_asked_about_ever_more_rarely(self):
