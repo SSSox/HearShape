@@ -1,4 +1,4 @@
-"""Regressions from the 2026-12-08 live test on covers."""
+"""Recognizing covers live: the melody gate, titles, Shazam budget, what the screen shows, stale lookups."""
 
 import asyncio
 from datetime import datetime
@@ -25,7 +25,7 @@ import visual_settings
 from online_melody import expand_search_queries, titles_named_in
 from recognition import Recognition
 from track_models import RecognitionOutcome, song
-import test_review_fixes_release as second_batch
+from app_case import AppStateCase
 
 
 def _gate(*scored):
@@ -290,14 +290,7 @@ class DoubtMarkTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(track.get("doubt", False), doubted)
 
 
-class StaleLookupTests(unittest.IsolatedAsyncioTestCase):
-    _asgi_request_full = second_batch.RouteFixTests._asgi_request_full
-    _asgi_request = second_batch.RouteFixTests._asgi_request
-    _same_origin_headers = second_batch.RouteFixTests._same_origin_headers
-
-    def setUp(self):
-        second_batch.RouteFixTests.setUp(self)
-
+class StaleLookupTests(AppStateCase):
     async def test_a_failed_search_removes_the_previous_card(self):
         state = fastapi_app.state
         old = {"title": "KILLA", "artist": "YOASOBI"}

@@ -1,4 +1,4 @@
-"""Behaviour fixed after the 2026-12 release review: speed, quality and stability of recognition."""
+"""Rules of live recognition: speed, re-checks, quality gates, media-session titles, quotas, doubted titles, load."""
 
 import asyncio
 import contextlib

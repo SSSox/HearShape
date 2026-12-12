@@ -1,4 +1,4 @@
-"""Regression tests for v0.1.0 hardening, security, UX, and stability fixes."""
+"""Contracts of the app as a whole: routes, uploads, exports, themes, first-run defaults, UI and document checks."""
 
 from __future__ import annotations
 
@@ -17,13 +17,14 @@ from unittest import mock
 from unittest.mock import patch
 import wave
 
-ROOT = Path(__file__).resolve().parent.parent
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
+TESTS = Path(__file__).resolve().parent
+ROOT = TESTS.parent
+sys.path[:0] = [str(TESTS), str(ROOT)]
 
 import numpy as np
 
 from app import HOST, PORT, app as fastapi_app
+from app_case import AppRouteCase
 from local_catalog import AudioDurationLimitError, LocalCatalog, decode_audio_file_with_meta
 import model_manager
 from recognition import Recognition
@@ -48,93 +49,7 @@ def _tone_pcm(freq_hz: float, duration_sec: float, rate: int = 16000) -> bytes:
     return sig.tobytes()
 
 
-class AlphaHardeningTests(unittest.IsolatedAsyncioTestCase):
-    def setUp(self):
-        st = fastapi_app.state
-        if not hasattr(st, "history"):
-            st.history = []
-        if not hasattr(st, "clients"):
-            st.clients = set()
-        if not hasattr(st, "visual_clients"):
-            st.visual_clients = set()
-        if not hasattr(st, "current"):
-            st.current = None
-        if not hasattr(st, "status"):
-            st.status = "waiting"
-        if not hasattr(st, "visual_config_lock"):
-            st.visual_config_lock = asyncio.Lock()
-        if not hasattr(st, "visual_config"):
-            st.visual_config = normalize_config({})
-        if not hasattr(st, "visual_state"):
-            from visual_state import VisualStateEngine
-            st.visual_state = VisualStateEngine(st.visual_config["visual"])
-        if not hasattr(st, "privacy_mode"):
-            st.privacy_mode = False
-        if not hasattr(st, "offline_mode"):
-            st.offline_mode = False
-        if not hasattr(st, "persist_history"):
-            st.persist_history = False
-
-    async def _asgi_request_full(self, method: str, path: str, *, body: bytes = b"", headers: dict | None = None):
-        raw_headers = [
-            (k.lower().encode("latin-1"), v.encode("latin-1"))
-            for k, v in (headers or {}).items()
-        ]
-        if "?" in path:
-            p, qs = path.split("?", 1)
-        else:
-            p, qs = path, ""
-        scope = {
-            "type": "http",
-            "asgi": {"version": "3.0"},
-            "http_version": "1.1",
-            "method": method,
-            "scheme": "http",
-            "path": p,
-            "raw_path": p.encode("utf-8"),
-            "query_string": qs.encode("utf-8"),
-            "headers": raw_headers,
-            "client": ("127.0.0.1", 55100),
-            "server": (HOST, PORT),
-        }
-        sent_body = False
-
-        async def receive():
-            nonlocal sent_body
-            if not sent_body:
-                sent_body = True
-                return {"type": "http.request", "body": body, "more_body": False}
-            return {"type": "http.disconnect"}
-
-        status_code = 500
-        resp_headers: list[tuple[str, str]] = []
-        chunks: list[bytes] = []
-
-        async def send(msg):
-            nonlocal status_code
-            if msg["type"] == "http.response.start":
-                status_code = msg["status"]
-                resp_headers.extend(
-                    (k.decode("latin-1").lower(), v.decode("latin-1"))
-                    for k, v in msg.get("headers", [])
-                )
-            elif msg["type"] == "http.response.body":
-                chunks.append(msg.get("body", b""))
-
-        await fastapi_app(scope, receive, send)
-        return status_code, resp_headers, b"".join(chunks)
-
-    async def _asgi_request(self, method: str, path: str, *, body: bytes = b"", headers: dict | None = None):
-        status_code, _, body_bytes = await self._asgi_request_full(method, path, body=body, headers=headers)
-        return status_code, body_bytes
-
-    def _same_origin_headers(self) -> dict[str, str]:
-        return {
-            "Host": f"{HOST}:{PORT}",
-            "Origin": f"http://{HOST}:{PORT}",
-            "Content-Type": "application/json",
-        }
-
+class AppContractTests(AppRouteCase):
     async def test_atomic_obs_theme_upsert_delete_and_conflict_resolution(self):
         with tempfile.TemporaryDirectory() as td:
             fastapi_app.state.visual_config_path = Path(td) / "visualizer.json"

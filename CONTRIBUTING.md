@@ -54,5 +54,6 @@ powershell -ExecutionPolicy Bypass -File .\build_exe_and_installer.ps1
 - **Privacy & Security First**: Keep the server bound strictly to `127.0.0.1:8000`, preserve Host/Origin checks on mutating routes, never send sensitive data to `/overlay`, and respect both Privacy Mode and Local-Only Mode.
 - **Graceful Degradation**: Optional components (YAMNet ONNX, `faster-whisper`, FFmpeg, WebView2, native Rust DLL, cloud API keys) must never be hard requirements for starting HearShape.
 - **Zero Secrets in Git**: Confirm `git diff` contains no API tokens, local caches, audio files, or personal paths before committing.
+- **Tests by behaviour**: name a test file after what it checks, not after the review or release that prompted it. `tests/README.md` lists what each file covers.
 - **One version number**: it lives in `VERSION`. When you change it, update the documents too; `tests/test_version.py` lists whatever disagrees.
 - **Focused Changes**: Keep pull requests scoped and include regression tests for bug fixes.

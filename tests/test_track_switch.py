@@ -1,4 +1,4 @@
-"""Regressions from the 2026-12-08 live test: switching tracks and the Bass Boost chip."""
+"""Switching tracks: how fast the new title appears, and the Bass Boost chip."""
 
 import asyncio
 from datetime import datetime

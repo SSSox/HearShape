@@ -1,4 +1,4 @@
-// Small interface defects from the bug review: each test drives the shipped function.
+// Small interactions on the main screen: keys, drag and drop, previews, drafts; each test drives the shipped function.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
