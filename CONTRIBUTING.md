@@ -1,6 +1,6 @@
 # Contributing to HearShape
 
-HearShape (`v0.2.0`) is a Windows 10/11 desktop app. Bug reports, fixes and translations are welcome.
+HearShape (`v0.2.1`) is a Windows 10/11 desktop app. Bug reports, fixes and translations are welcome.
 
 ## Local Development Setup (Windows 10/11)
 
