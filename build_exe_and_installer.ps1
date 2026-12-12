@@ -15,6 +15,7 @@ param(
     [string]$Ref = "HEAD",
     [string]$CertSubject = "CN=HearShape Self-Signed (SSSox)",
     [switch]$SkipSign,
+    [switch]$SkipPythonRuntime,
     [switch]$BuildAllInstalledTargets
 )
 
@@ -381,10 +382,16 @@ try {
     $stageNativeDir = Join-Path $stageApp "native"
     New-Item -ItemType Directory -Path $stageNativeDir -Force | Out-Null
     Copy-Item -Force $dllBuilt (Join-Path $stageNativeDir "hearshape_native.dll")
+    if (-not $SkipPythonRuntime) {
+        # A private Python with every dependency: the app then starts without a system Python or a network.
+        Write-Host "  Bundling the Python runtime into python\ ..." -ForegroundColor Cyan
+        & (Join-Path $stageApp "build_python_runtime.ps1") -AppDir $stageApp
+    }
     $archNote = @"
 HearShape $Version — Windows 10 / 11 Architecture Support
 ========================================================
 - Windows 10 / 11 x64 (AMD64, target platform; no clean-machine acceptance test yet): Native HearShape.exe + portable x86-64 Rust DSP DLL (native/hearshape_native.dll, no AVX-512).
+- The python\ folder is a private x64 Python with every required package. HearShape.exe uses it, so no separate Python install and no network are needed to start.
 - Windows 11 ARM64 / Windows 10-11 x86 (unverified on hardware): pure-NumPy DSP fallback is implemented in native_dsp.py (or architecture-specific DLL when built).
 
 Code Signing Notice:
@@ -404,7 +411,11 @@ Verify SHA-256 checksums before running.
             throw "Universal ZIP missing required file: $req"
         }
     }
-    $bad = @($uEntries | Where-Object { $_ -match '/tests/|/test_[^/]+\.(py|cjs|js)$|/\.github/|/rust/target/|/(?:Local-Docs|Private-Docs)/|/(?:FEATURES|ROADMAP|CHANGELOG)\.md$|PRE_RELEASE_CHECKLIST\.md$|PROVENANCE_AUDIT\.md$|PROJECT_STATUS\.md$' })
+    if (-not $SkipPythonRuntime -and $uEntries -notcontains "HearShape-$Version/python/python.exe") {
+        throw "Universal ZIP missing the bundled Python runtime (python/python.exe)"
+    }
+    # Third-party packages under python/ ship their own tests folders; the rule is about this project's files.
+    $bad = @($uEntries | Where-Object { $_ -notlike "HearShape-$Version/python/*" } | Where-Object { $_ -match '/tests/|/test_[^/]+\.(py|cjs|js)$|/\.github/|/rust/target/|/(?:Local-Docs|Private-Docs)/|/(?:FEATURES|ROADMAP|CHANGELOG)\.md$|PRE_RELEASE_CHECKLIST\.md$|PROVENANCE_AUDIT\.md$|PROJECT_STATUS\.md$' })
     if ($bad.Count -gt 0) {
         throw "Universal ZIP contains excluded dev/private files: $($bad -join ', ')"
     }

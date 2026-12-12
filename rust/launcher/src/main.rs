@@ -59,14 +59,18 @@ fn find_system_python() -> Option<(PathBuf, Vec<&'static str>)> {
     None
 }
 
+/// A working `.venv` comes first: it may hold optional packages the user installed.
+/// The bundled runtime in `python\` replaces a `.venv` that is missing packages or
+/// no longer runs (its base Python was removed), so such an install starts without
+/// a system Python or a network. Only without both is a system Python looked for.
 fn find_python(app_dir: &Path) -> Option<(PathBuf, Vec<&'static str>)> {
     let local_venv = app_dir.join(".venv").join("Scripts").join("python.exe");
-    if local_venv.is_file() {
+    let bundled = app_dir.join("python").join("python.exe");
+    if local_venv.is_file() && (!bundled.is_file() || check_runtime_deps(&local_venv, &[], app_dir)) {
         return Some((local_venv, Vec::new()));
     }
-    let embedded = app_dir.join("python").join("python.exe");
-    if embedded.is_file() {
-        return Some((embedded, Vec::new()));
+    if bundled.is_file() {
+        return Some((bundled, Vec::new()));
     }
     find_system_python()
 }
@@ -349,9 +353,9 @@ fn main() -> ExitCode {
     let is_embedded = py_bin.starts_with(app_dir.join("python"));
     if is_embedded {
         if !check_runtime_deps(&py_bin, &py_args, &app_dir) {
-            eprintln!("[HearShape] Embedded Python runtime is missing dependencies; installing them...");
+            eprintln!("[HearShape] The bundled Python runtime is missing packages; installing them...");
             if !install_requirements(&py_bin, &app_dir) {
-                eprintln!("[HearShape] Could not repair embedded Python dependencies. {NEEDS_INTERNET}");
+                eprintln!("[HearShape] Could not repair the bundled Python runtime. Reinstall HearShape, or connect to the internet and start it again.");
                 return fail(5);
             }
         }
@@ -431,6 +435,22 @@ mod tests {
         assert!(!dependencies_changed(&tmp));
         fs::write(tmp.join("requirements.txt"), "numpy==2").unwrap();
         assert!(dependencies_changed(&tmp));
+        let _ = fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn the_bundled_python_replaces_a_venv_that_cannot_run() {
+        let tmp = env::temp_dir().join(format!("hearshape_launcher_bundled_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&tmp);
+        let venv_py = tmp.join(".venv").join("Scripts").join("python.exe");
+        let bundled_py = tmp.join("python").join("python.exe");
+        fs::create_dir_all(venv_py.parent().unwrap()).unwrap();
+        fs::write(&venv_py, b"").unwrap();
+        // Alone, even a broken .venv is returned, so that it gets repaired.
+        assert_eq!(find_python(&tmp).unwrap().0, venv_py);
+        fs::create_dir_all(bundled_py.parent().unwrap()).unwrap();
+        fs::write(&bundled_py, b"").unwrap();
+        assert_eq!(find_python(&tmp).unwrap().0, bundled_py);
         let _ = fs::remove_dir_all(&tmp);
     }
 

@@ -8,7 +8,7 @@ HearShape работает локально на Windows и распознаёт
 
 ## 1. Установка и запуск
 
-**Первый запуск требует интернета:** HearShape создаёт `.venv` и скачивает Python-пакеты с pypi.org. Нужен установленный Python 3.11 или новее. Дальше режим «Только локально» работает без сети.
+**Python ставить не нужно:** установщик и портативный ZIP уже содержат Python со всеми пакетами, первый запуск работает без интернета. Python 3.11 или новее нужен только для запуска из исходного кода.
 
 ### Вариант A: установщик или портативный EXE (самоподписанный)
 1. Скачайте со [страницы релиза](https://github.com/SSSox/HearShape/releases/latest) установщик `HearShape-v0.2.0-Setup.exe` или портативный ZIP-архив `HearShape-v0.2.0-win-universal.zip`.
@@ -28,18 +28,18 @@ python -m venv .venv
 
 ### Необязательные пакеты
 
-Команды выполняются в папке HearShape (после установщика это `%LOCALAPPDATA%\HearShape`), когда `.venv` уже создана. После установки перезапустите приложение.
+Команды выполняются в папке HearShape (после установщика это `%LOCALAPPDATA%\HearShape`). В установленной и портативной версии Python лежит в папке `python`; при запуске из исходного кода пишите `.\.venv\Scripts\python.exe` вместо `.\python\python.exe`. После установки перезапустите приложение.
 
 ```powershell
 # Классификация звуков YAMNet
-.\.venv\Scripts\python.exe -m pip install onnxruntime
+.\python\python.exe -m pip install onnxruntime
 
 # Загрузка файлов .ogg / .opus (подойдёт и ffmpeg.exe в PATH)
-.\.venv\Scripts\python.exe -m pip install av
+.\python\python.exe -m pip install av
 
 # Распознавание текста для вокальных каверов: пакет, затем один раз модель
-.\.venv\Scripts\python.exe -m pip install faster-whisper
-.\.venv\Scripts\python.exe -c "from faster_whisper import WhisperModel; WhisperModel('small', device='cpu', compute_type='int8')"
+.\python\python.exe -m pip install faster-whisper
+.\python\python.exe -c "from faster_whisper import WhisperModel; WhisperModel('small', device='cpu', compute_type='int8')"
 ```
 
 - **YAMNet:** после установки `onnxruntime` и перезапуска выключите режим «Только локально» и нажмите кнопку скачивания YAMNet (~15 МБ) в мастере или настройках.

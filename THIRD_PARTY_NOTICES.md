@@ -49,6 +49,10 @@ The dependencies of the optional packages below are not listed here.
 
 ---
 
+## Bundled Python Runtime
+
+The installer and the portable ZIP include the official CPython embeddable package for Windows (x64) from python.org in the `python` folder, under the [PSF License Agreement](https://docs.python.org/3/license.html) (`python/LICENSE.txt`). The packages listed above are installed into `python/Lib/site-packages`, each with its licence file in its `*.dist-info` folder, together with `pip` (MIT). The source repository does not contain this folder.
+
 ## Optional Local Models & Runtimes
 
 | Component | License | Notes |

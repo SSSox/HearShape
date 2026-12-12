@@ -1,5 +1,7 @@
 # Python and test output
 .venv/
+# Bundled runtime made by build_python_runtime.ps1
+/python/
 __pycache__/
 *.py[cod]
 .pytest_cache/

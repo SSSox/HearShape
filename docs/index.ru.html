@@ -216,7 +216,7 @@
 
   <section id="install" class="section">
     <h2 class="section-title">Установка</h2>
-    <p class="section-sub">Windows 10 или 11 (x64) и Python 3.11 или новее</p>
+    <p class="section-sub">Windows 10 или 11 (x64). Python уже внутри.</p>
     <div class="install-grid">
       <div class="card">
         <h3>Установщик</h3>
@@ -224,7 +224,7 @@
           <li><span>Скачайте <code>HearShape-v0.2.0-Setup.exe</code> со <a href="https://github.com/SSSox/HearShape/releases/latest">страницы релиза</a>.</span></li>
           <li><span>Сверьте SHA-256 с файлом <code>.sha256</code> на той же странице.</span></li>
           <li><span>Запустите его. Файл самоподписанный, поэтому SmartScreen предупредит о неизвестном издателе: нажмите «Подробнее», затем «Выполнить в любом случае».</span></li>
-          <li><span>Первому запуску нужен интернет: пакеты Python скачиваются с pypi.org. Мастер настройки откроется по адресу <code>http://127.0.0.1:8000</code>.</span></li>
+          <li><span>Запустите HearShape. Мастер настройки откроется по адресу <code>http://127.0.0.1:8000</code>; интернет и отдельный Python для этого не нужны.</span></li>
         </ol>
       </div>
       <div class="card">
@@ -234,7 +234,7 @@ cd HearShape
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install --require-hashes -r requirements-lock.txt
 .\start.bat</pre>
-        <p class="card-note">Сборка, настройки и необязательные компоненты описаны в <a href="https://github.com/SSSox/HearShape/blob/main/README.ru.md">руководстве</a>.</p>
+        <p class="card-note">Для запуска из исходного кода нужен Python 3.11 или новее. Сборка, настройки и необязательные компоненты описаны в <a href="https://github.com/SSSox/HearShape/blob/main/README.ru.md">руководстве</a>.</p>
       </div>
       <div class="card">
         <h3>Что стоит знать</h3>

@@ -54,14 +54,14 @@ HearShape listens to what your computer is playing and names the track, includin
 
 ## Install
 
-HearShape runs on Windows 10 and 11 (x64) and needs [Python 3.11 or newer](https://www.python.org/downloads/windows/) installed.
+HearShape runs on Windows 10 and 11 (x64). The installer and the portable ZIP carry their own Python with every required package, so there is nothing else to install.
 
 1. Download `HearShape-v0.2.0-Setup.exe` from the [latest release](https://github.com/SSSox/HearShape/releases/latest). A portable ZIP is on the same page.
 2. Compare the file's SHA-256 with the `.sha256` file next to it.
 3. Run the installer. The binaries are signed with a self-signed certificate, so Windows SmartScreen shows an unknown publisher warning: choose **More info → Run anyway** after checking the checksum.
-4. The first launch needs internet. HearShape creates its own `.venv`, downloads the Python packages from pypi.org and opens the setup wizard at `http://127.0.0.1:8000`.
+4. Start HearShape. The setup wizard opens at `http://127.0.0.1:8000`. No internet is needed for this.
 
-To run from source instead:
+To run from source instead, with [Python 3.11 or newer](https://www.python.org/downloads/windows/) installed:
 
 ```powershell
 python -m venv .venv
@@ -92,7 +92,7 @@ python -m venv .venv
 
 | Component | Required? | Without it |
 |---|---|---|
-| Windows 10/11, Python 3.11+, `requirements-lock.txt` | Required | n/a |
+| Windows 10/11, Python 3.11+ with the packages of `requirements-lock.txt` | Required. The installer and the portable ZIP bring both in their `python` folder | n/a |
 | Rust DSP library (`native/hearshape_native.dll`, x86-64 baseline, no AVX-512) | Optional, built from `rust/` in CI and release packaging | NumPy fallback (`HEARSHAPE_DISABLE_RUST=1` forces it) |
 | Microsoft Edge WebView2 Runtime | Optional, preinstalled on Windows 11 | Desktop widget opens in a frameless Edge `--app` window |
 | YAMNet ONNX (`onnxruntime` + `models/yamnet.onnx`) | Optional, downloaded only when you ask in the wizard or Settings, or with `HEARSHAPE_AUTO_DOWNLOAD_MODELS=1` | Built-in NumPy acoustic classifier |
@@ -210,18 +210,18 @@ HearShape accepts reports only from this extension. Chromium browsers give it a 
 
 ### Python packages
 
-Run these in the HearShape folder (`%LOCALAPPDATA%\HearShape` after the installer) once the first launch has created `.venv`, then restart HearShape. They are not covered by `requirements-lock.txt`.
+Run these in the HearShape folder (`%LOCALAPPDATA%\HearShape` after the installer), then restart HearShape. The installer and the portable ZIP keep Python in the `python` folder; in a source checkout write `.\.venv\Scripts\python.exe` in place of `.\python\python.exe`. These packages are not covered by `requirements-lock.txt`.
 
 ```powershell
 # YAMNet sound classification
-.\.venv\Scripts\python.exe -m pip install onnxruntime
+.\python\python.exe -m pip install onnxruntime
 
 # .ogg / .opus uploads (an ffmpeg.exe on PATH also works)
-.\.venv\Scripts\python.exe -m pip install av
+.\python\python.exe -m pip install av
 
 # Lyrics recognition for vocal covers: the package, then the model once
-.\.venv\Scripts\python.exe -m pip install faster-whisper
-.\.venv\Scripts\python.exe -c "from faster_whisper import WhisperModel; WhisperModel('small', device='cpu', compute_type='int8')"
+.\python\python.exe -m pip install faster-whisper
+.\python\python.exe -c "from faster_whisper import WhisperModel; WhisperModel('small', device='cpu', compute_type='int8')"
 ```
 
 HearShape never downloads a Whisper model itself. It uses one that is already in the Hugging Face cache (`small`, then `base`, then `tiny`; `HEARSHAPE_WHISPER_MODEL` overrides the order). The last command above fills that cache.
@@ -237,7 +237,7 @@ If both download mirrors are unreachable, put the two files into `models/` yours
 ## Troubleshooting
 
 - Port 8000 is in use. If HearShape is already running, a second start opens it in the browser. If another program holds the port, HearShape says so and exits; find that program with `netstat -ano | findstr :8000`.
-- The first launch fails while installing packages. Check the connection, proxy or firewall (pypi.org must be reachable) and start again.
+- `HearShape.exe` in a source checkout fails while installing packages. Without the bundled `python` folder the launcher creates `.venv` and downloads the packages on first launch: check the connection, proxy or firewall (pypi.org must be reachable) and start again.
 - No sound is captured. Check that the default Windows playback device is enabled and unmuted, then pick the active output in **Audio source** on the Scene tab.
 - Testing offline. Start with `$env:HEARSHAPE_OFFLINE = '1'; .\start.bat`. This overrides any saved online preference, shows `Local only (ENV)` in the header and blocks cloud engines, model downloads and cover art requests.
 
@@ -308,7 +308,7 @@ powershell -ExecutionPolicy Bypass -File .\build_release_zip.ps1
 powershell -ExecutionPolicy Bypass -File .\build_exe_and_installer.ps1
 ```
 
-`build_exe_and_installer.ps1` writes `dist/HearShape.exe`, `dist/HearShape-v0.2.0-win-universal.zip` and `dist/HearShape-v0.2.0-Setup.exe` with SHA-256 checksums. It signs them with a local self-signed certificate (`CN=HearShape Self-Signed (SSSox)`) and exports only the public `.cer`.
+`build_exe_and_installer.ps1` writes `dist/HearShape.exe`, `dist/HearShape-v0.2.0-win-universal.zip` and `dist/HearShape-v0.2.0-Setup.exe` with SHA-256 checksums. It signs them with a local self-signed certificate (`CN=HearShape Self-Signed (SSSox)`) and exports only the public `.cer`. Before packing, it calls `build_python_runtime.ps1`, which downloads the official embeddable Python, checks its SHA-256 and installs `requirements-lock.txt` with hashes into the `python` folder of the ZIP and the installer.
 
 The version number lives in the `VERSION` file. The build scripts, launcher and installer read it, and `tests/test_version.py` checks the documents against it.
 
