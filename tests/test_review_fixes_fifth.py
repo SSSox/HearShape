@@ -207,5 +207,17 @@ class GpuSetupTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("driver crashed", logs.output[0])
 
 
+class DeviceSwitchTests(unittest.TestCase):
+    def test_audio_from_the_previous_device_is_dropped(self):
+        ring = session_store.RollingAudioBuffer()
+        ring.append_pcm(bytes(2 * 16000 * 5), 16000, 1)
+        state = SimpleNamespace(ring_buffer=ring, latest_window=("window",))
+        session_store.drop_captured_audio(state)
+        self.assertIsNone(state.latest_window)
+        self.assertIsNone(ring.get_recent(15.0))
+        ring.append_pcm(bytes(2 * 16000 * 3), 16000, 1)  # the new device, same format
+        self.assertEqual(ring.available_seconds(), 3.0)
+
+
 if __name__ == "__main__":
     unittest.main()

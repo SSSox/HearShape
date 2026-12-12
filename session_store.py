@@ -61,6 +61,12 @@ class RollingAudioBuffer:
             self._write_seq += 1
             self._written_seconds += usable / float(frame_bytes * rate)
 
+    def clear(self) -> None:
+        """Forget the audio held, for a source that is no longer the one being listened to."""
+        with self._lock:
+            self._buffer.clear()
+            self._write_seq += 1
+
     def push(self, raw: bytes, rate: int, channels: int, *, step_seconds: float | None = None) -> None:
         if not raw or rate <= 0 or channels <= 0:
             return
@@ -241,6 +247,14 @@ class MelodySnapshotStore:
     def clear(self) -> None:
         with self._lock:
             self._items.clear()
+
+
+def drop_captured_audio(state) -> None:
+    """After a switch to another device: a scan asked for now must not analyse sound from the old one."""
+    state.latest_window = None
+    ring = getattr(state, "ring_buffer", None)
+    if ring is not None:
+        ring.clear()
 
 
 def get_melody_snapshot_store(state) -> MelodySnapshotStore:

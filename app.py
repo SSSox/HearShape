@@ -77,6 +77,7 @@ from session_store import (
     _redact_entry,
     _redact_origin,
     _save_app_prefs,
+    drop_captured_audio,
     _snapshot_payload,
     _visual_source_key,
     attach_layer,
@@ -1551,6 +1552,7 @@ async def update_config(request: Request):
             state.device = device
             state.visual_source = None
             state.visual_prior_track = getattr(state, "current", None)
+            drop_captured_audio(state)
             if hasattr(state, "device_changed"):
                 state.device_changed.set()
             log.info("Switched audio capture device to %s", device)
