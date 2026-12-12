@@ -217,7 +217,8 @@ def _phase_vocoder_stretch(samples: np.ndarray, rate: int, stretch_ratio: float)
         if n_frames < 4:
             return samples.astype(np.float32)
 
-        out_frames = max(4, int(round(n_frames * stretch_ratio)))
+        # Halves round up, as in the Rust core: Python's round() goes to the even number instead.
+        out_frames = max(4, int(math.floor(n_frames * stretch_ratio + 0.5)))
         time_steps = np.linspace(0.0, n_frames - 1.001, out_frames, dtype=np.float64)
         omega = 2.0 * np.pi * HOP * np.arange(n_bins, dtype=np.float64) / N_FFT
 
@@ -237,7 +238,7 @@ def _phase_vocoder_stretch(samples: np.ndarray, rate: int, stretch_ratio: float)
                 phase_acc += omega + dphi
             out_spec[idx] = (cur_mag * np.exp(1j * phase_acc)).astype(np.complex64)
 
-        out_len = max(N_FFT, int(round(len(work) * stretch_ratio)))
+        out_len = max(N_FFT, int(math.floor(len(work) * stretch_ratio + 0.5)))
         stretched = _istft(out_spec, out_len)
     if rate != DSP_RATE:
         stretched, _ = resample_audio(stretched, DSP_RATE, rate)
