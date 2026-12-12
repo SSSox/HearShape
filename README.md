@@ -119,7 +119,7 @@ Live audio scene
     └── Human speech · Discord · Voice channel [████░░]
 ```
 
-The first launch starts in Local only mode with the built-in classifier. Online lookup and optional models turn on only when you enable them.
+The first step of the setup wizard asks whether to recognize music online or in Local only mode. Until you answer, nothing is sent anywhere; optional models are downloaded only when you ask for them.
 
 ### Sound events
 

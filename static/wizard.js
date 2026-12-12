@@ -537,6 +537,12 @@
       return this.buildSummaryItems().map(([, v]) => v).join(' · ');
     }
 
+    // Step 1 has no preset recognition mode: going on without an answer would save Local only unasked.
+    canGoNext() {
+      const answered = this.step !== 1 || this.modeChosen || Boolean(this.snapshot?.offline_forced_by_env);
+      return !this.saving && answered;
+    }
+
     renderStepBody() {
       if (this.step === 1) {
         const locales = i18n() ? i18n().LOCALES : ['ru', 'en', 'ko', 'ja', 'zh-Hans'];
@@ -876,7 +882,7 @@
             <div class="wiz-foot-right">
               ${this.step === 5 ? `<button type="button" class="ctrl-btn" id="wizSkipBtn" ${this.saving ? 'disabled' : ''}>${escHtml(this.t('btn.skip'))}</button>` : ''}
               ${this.step < this.maxStep
-                ? `<button type="button" class="ctrl-btn primary" id="wizNextBtn" ${this.saving ? 'disabled' : ''}>${escHtml(this.t('btn.next'))}</button>`
+                ? `<button type="button" class="ctrl-btn primary" id="wizNextBtn" ${this.canGoNext() ? '' : 'disabled'}>${escHtml(this.t('btn.next'))}</button>`
                 : `<button type="button" class="ctrl-btn primary" id="wizDoneBtn" ${this.saving ? 'disabled' : ''}>${escHtml(this.t('btn.done'))}</button>`}
             </div>
           </div>

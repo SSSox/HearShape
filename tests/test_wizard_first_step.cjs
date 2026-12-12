@@ -11,6 +11,18 @@ assert.ok(from !== -1 && to !== -1);
 const body = wizard.slice(from + '    renderStepBody() {'.length, to);
 const renderStepOne = new Function('escHtml', 'i18n', `return function () {${body}};`)((text) => String(text), () => null);
 
+const nextSource = wizard.match(/\n    canGoNext\(\) \{([\s\S]*?)\n    \}\n/)[1];
+const canGoNext = (state) => new Function(nextSource).call({ step: 1, saving: false, modeChosen: false, snapshot: {}, ...state });
+
+test('Next waits for the recognition mode on step 1 only', () => {
+  assert.match(wizard, /id="wizNextBtn" \$\{this\.canGoNext\(\) \? '' : 'disabled'\}/);
+  assert.equal(canGoNext({}), false);
+  assert.equal(canGoNext({ modeChosen: true }), true);
+  assert.equal(canGoNext({ snapshot: { offline_forced_by_env: true } }), true);
+  assert.equal(canGoNext({ step: 2 }), true);
+  assert.equal(canGoNext({ modeChosen: true, saving: true }), false);
+});
+
 const page = (extra = {}) => renderStepOne.call({
   step: 1, saving: false, modeChosen: false, snapshot: {},
   draft: { app_lang: 'en', ui_mode: 'standard', offline_mode: true, library_dir: '' },
