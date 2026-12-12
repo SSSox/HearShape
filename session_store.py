@@ -279,12 +279,14 @@ def is_local_host(connection) -> bool:
 
 
 def is_extension_or_same_origin(connection) -> bool:
-    """Allow local same-origin UI or Browser Companion extension (chrome-extension:// / moz-extension://)."""
+    """Allow local same-origin UI or Browser Companion extension (chrome-extension:// / moz-extension://).
+
+    A request with no Origin is refused: browsers and the extension always send one with a POST,
+    so only another local program would leave it out.
+    """
     if not is_local_host(connection):
         return False
     origins = connection.headers.getlist("origin")
-    if not origins:
-        return True
     if len(origins) != 1:
         return False
     origin = origins[0]

@@ -245,5 +245,18 @@ class FfmpegInputTests(unittest.TestCase):
             self.assertLess(at, args.index("-i"))
 
 
+class CompanionRequestTests(unittest.TestCase):
+    def test_tab_report_without_an_origin_is_refused(self):
+        host = f"{session_store.HOST}:{session_store.PORT}"
+
+        def request(**headers):
+            return SimpleNamespace(headers=SimpleNamespace(getlist=lambda name: [headers[name]] if name in headers else []))
+
+        self.assertFalse(session_store.is_extension_or_same_origin(request(host=host)))
+        self.assertTrue(session_store.is_extension_or_same_origin(request(host=host, origin=f"http://{host}")))
+        self.assertTrue(session_store.is_extension_or_same_origin(
+            request(host=host, origin=f"chrome-extension://{session_store.COMPANION_CHROME_ID}")))
+
+
 if __name__ == "__main__":
     unittest.main()
