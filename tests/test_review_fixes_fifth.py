@@ -89,6 +89,34 @@ class SettingsImportTests(unittest.IsolatedAsyncioTestCase):
             self.assertFalse(state.collections_path.exists())
             self.assertIs(state.visual_config, before)
 
+    async def test_import_puts_visual_settings_back_when_collections_cannot_be_written(self):
+        import app as app_module
+        from test_alpha_hardening import AlphaHardeningTests
+        from visual_settings import normalize_config
+        client = AlphaHardeningTests("test_selective_settings_export_and_import_preview_and_apply")
+        state = app_module.app.state
+        with tempfile.TemporaryDirectory() as folder:
+            state.visual_path = Path(folder) / "visualizer.json"
+            state.app_prefs_path = Path(folder) / "app_prefs.json"
+            state.collections_path = Path(folder) / "collections.json"
+            state.visual_config = before = normalize_config({"widget": {"opacity": 1.0}})
+            state.collections = {"Избранное": []}
+            state.visual_config_lock = asyncio.Lock()
+            state.clients, state.overlay_clients, state.viz_clients = set(), set(), set()
+            bundle = {
+                "schema": "hearshape-settings-bundle/v1", "parts": ["widget", "collections"],
+                "sections": {"widget": {"opacity": 0.5}, "collections": {"Imported": [{"title": "Song", "artist": "Band"}]}},
+            }
+            with mock.patch.object(app_module, "save_collections", side_effect=OSError("disk full")):
+                status, _ = await client._asgi_request(
+                    "POST", "/api/settings/import", body=json.dumps({"data": bundle}).encode(),
+                    headers=client._same_origin_headers(),
+                )
+            self.assertEqual(status, 500)
+            self.assertEqual(json.loads(state.visual_path.read_text(encoding="utf-8"))["widget"]["opacity"], 1.0)
+            self.assertIs(state.visual_config, before)
+            self.assertEqual(list(state.collections), ["Избранное"])
+
 
 class CompanionTabTests(unittest.TestCase):
     def test_report_from_one_browser_is_not_given_to_another(self):
