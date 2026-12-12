@@ -1323,6 +1323,7 @@
  "Контекст": "Context",
  "Поток": "Stream",
  "Подборка не найдена": "Collection not found",
+ "Не удалось записать настройки на диск, импорт не применён": "Could not write settings to disk, the import was not applied",
  "Применено до перезапуска: настройки не записались на диск": "Applied until restart: settings could not be written to disk",
  "Не удалось записать подборки на диск, изменение не применено": "Could not write collections to disk, the change was not applied",
  "Подборка": "Collection",

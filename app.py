@@ -1921,14 +1921,23 @@ async def import_settings_bundle(request: Request):
                 )
             except (TypeError, ValueError) as err:
                 return JSONResponse({"message": f"Некорректные параметры визуализации: {err}"}, status_code=400)
-            # Collections can have changed while the lock was awaited: commit them before anything else is written.
+            # Both files or neither: the visual file is written first and put back if collections are refused.
+            vpath = getattr(state, "visual_config_path", None) or getattr(state, "visual_path", None)
+            if vpath is not None:
+                try:
+                    await asyncio.to_thread(write_config, vpath, config)
+                except OSError as err:
+                    log.warning("Could not save visual settings from an import: %s", err)
+                    return JSONResponse({"message": IMPORT_NOT_SAVED}, status_code=500)
             if prepared_collections is not None:
                 commit_collections()
                 if collections_error is not None:
+                    if vpath is not None:
+                        try:
+                            await asyncio.to_thread(write_config, vpath, cur)
+                        except OSError as err:
+                            log.warning("Could not put the visual settings back: %s", err)
                     return collections_error
-            vpath = getattr(state, "visual_config_path", None) or getattr(state, "visual_path", None)
-            if vpath is not None:
-                await asyncio.to_thread(write_config, vpath, config)
             state.visual_config = config
             applied.extend(vis_applied)
         vengine = getattr(state, "visual_state", None)
@@ -2095,6 +2104,7 @@ async def get_collections(request: Request):
 
 
 COLLECTIONS_NOT_SAVED = "Не удалось записать подборки на диск, изменение не применено"
+IMPORT_NOT_SAVED = "Не удалось записать настройки на диск, импорт не применён"
 
 
 @app.post("/api/collections")

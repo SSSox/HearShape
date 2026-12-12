@@ -60,5 +60,35 @@ class FingerprintCacheTests(unittest.TestCase):
             self.assertTrue((Path(folder) / "cache.json.gz").is_file())
 
 
+class SettingsImportTests(unittest.IsolatedAsyncioTestCase):
+    async def test_import_applies_nothing_when_visual_settings_cannot_be_written(self):
+        import app as app_module
+        from test_alpha_hardening import AlphaHardeningTests
+        from visual_settings import normalize_config
+        client = AlphaHardeningTests("test_selective_settings_export_and_import_preview_and_apply")
+        state = app_module.app.state
+        with tempfile.TemporaryDirectory() as folder:
+            state.visual_path = Path(folder) / "visualizer.json"
+            state.app_prefs_path = Path(folder) / "app_prefs.json"
+            state.collections_path = Path(folder) / "collections.json"
+            state.visual_config = before = normalize_config({"widget": {"opacity": 1.0}})
+            state.collections = {"Избранное": []}
+            state.visual_config_lock = asyncio.Lock()
+            state.clients, state.overlay_clients, state.viz_clients = set(), set(), set()
+            bundle = {
+                "schema": "hearshape-settings-bundle/v1", "parts": ["widget", "collections"],
+                "sections": {"widget": {"opacity": 0.5}, "collections": {"Imported": [{"title": "Song", "artist": "Band"}]}},
+            }
+            with mock.patch.object(app_module, "write_config", side_effect=OSError("disk full")):
+                status, _ = await client._asgi_request(
+                    "POST", "/api/settings/import", body=json.dumps({"data": bundle}).encode(),
+                    headers=client._same_origin_headers(),
+                )
+            self.assertEqual(status, 500)
+            self.assertEqual(list(state.collections), ["Избранное"])
+            self.assertFalse(state.collections_path.exists())
+            self.assertIs(state.visual_config, before)
+
+
 if __name__ == "__main__":
     unittest.main()
