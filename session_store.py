@@ -1078,13 +1078,13 @@ def mutate_collections(
             cols.update(rebuilt)
             msg = f"Подборка переименована в «{target_new}»"
     elif action == "add_track":
+        if not isinstance(track, dict) or not str(track.get("title") or "").strip():
+            raise ValueError("Не указан трек для добавления")
         target = cname or next(iter(cols.keys()), "Избранное")
         if target not in cols:
             if len(cols) >= 24:
                 raise ValueError("Максимум 24 локальные подборки")
             cols[target] = []
-        if not isinstance(track, dict) or not str(track.get("title") or "").strip():
-            raise ValueError("Не указан трек для добавления")
         entry = _collection_entry_from_track(track)
         key = _collection_entry_key(entry)
         existing_keys = {_collection_entry_key(r) for r in cols[target]}
@@ -1095,13 +1095,13 @@ def mutate_collections(
             del cols[target][500:]
             msg = f"Добавлено в подборку «{target}»"
     elif action == "add_tracks":
+        if not isinstance(tracks, list) or not tracks:
+            raise ValueError("Не выбраны треки для добавления")
         target = cname or next(iter(cols.keys()), "Избранное")
         if target not in cols:
             if len(cols) >= 24:
                 raise ValueError("Максимум 24 локальные подборки")
             cols[target] = []
-        if not isinstance(tracks, list) or not tracks:
-            raise ValueError("Не выбраны треки для добавления")
         existing_keys = {_collection_entry_key(r) for r in cols[target]}
         added = 0
         skipped = 0
