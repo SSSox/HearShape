@@ -183,5 +183,14 @@ class VisualizerCallbackTests(unittest.TestCase):
         self.assertEqual(seen, [{"level": 1, "_source": ("1", "Speakers", False)}])
 
 
+class BufferLabelTests(unittest.TestCase):
+    def test_label_names_the_audio_that_was_there(self):
+        from melody_routes import buffer_lookup_label
+        ring = session_store.RollingAudioBuffer()
+        ring.append_pcm(bytes(2 * 2 * 16000 * 3), 16000, 2)  # three seconds, stereo
+        raw, rate, channels = ring.get_recent(15.0)
+        self.assertEqual(buffer_lookup_label(raw, rate, channels), "Из буфера (последние 3с)")
+
+
 if __name__ == "__main__":
     unittest.main()

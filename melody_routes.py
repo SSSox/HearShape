@@ -156,6 +156,12 @@ def _drop_previous_lookup(state) -> None:
         publish(state)
 
 
+def buffer_lookup_label(raw: bytes, rate: int, channels: int) -> str:
+    """Name the length that was analysed: a buffer still filling holds less than was asked for."""
+    seconds = len(raw) / float(2 * max(1, rate) * max(1, channels))
+    return f"Из буфера (последние {int(round(seconds))}с)"
+
+
 def build_melody_router(*, max_upload_bytes: int) -> APIRouter:
     """Create the retroactive scan, file upload, waveform, and melody/cover search router."""
     router = APIRouter()
@@ -218,7 +224,7 @@ def build_melody_router(*, max_upload_bytes: int) -> APIRouter:
                 **match,
                 "time": datetime.now().strftime("%H:%M:%S"),
                 "lookup_kind": "retroactive",
-                "lookup_label": f"Из буфера (последние {int(round(seconds))}с)",
+                "lookup_label": buffer_lookup_label(raw, rate, channels),
             }
             state.last_lookup = entry
             _record_history(state, entry, attach_live_scene=False)
