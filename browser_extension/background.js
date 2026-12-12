@@ -30,6 +30,25 @@ function sanitizeTabUrl(rawUrl) {
   }
 }
 
+// Port 8000 may belong to another program: tab addresses go only to a server that answers as HearShape.
+const HELLO = "http://127.0.0.1:8000/api/companion/hello";
+let helloOkUntil = 0;
+
+async function isHearShape() {
+  if (Date.now() < helloOkUntil) return true;
+  try {
+    const reply = await fetch(HELLO, { cache: "no-store" });
+    const data = reply.ok ? await reply.json() : null;
+    if (data && data.app === "HearShape") {
+      helloOkUntil = Date.now() + 60000;
+      return true;
+    }
+  } catch {
+    // Nothing is listening.
+  }
+  return false;
+}
+
 let lastSentSig = "";
 let lastSentAt = 0;
 
@@ -71,16 +90,19 @@ async function reportAudibleTab(force = false) {
     if (!force && sig === lastSentSig && now - lastSentAt < 8000) {
       return;
     }
+    if (!(await isHearShape())) return;
     lastSentSig = sig;
     lastSentAt = now;
 
-    await fetch(ENDPOINT, {
+    const sent = await fetch(ENDPOINT, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
     });
+    if (!sent.ok) helloOkUntil = 0;
   } catch {
     // HearShape is not running locally — silently ignore.
+    helloOkUntil = 0;
   }
 }
 

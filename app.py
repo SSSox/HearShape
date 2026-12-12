@@ -1393,6 +1393,14 @@ async def get_debug_logs(request: Request, limit: int = 120, level: str | None =
     }
 
 
+@app.get("/api/companion/hello")
+async def companion_hello(request: Request):
+    """Lets the browser extension check that this port is HearShape before it sends a tab address."""
+    if not is_local_host(request):
+        return JSONResponse({"message": "Forbidden"}, status_code=403)
+    return JSONResponse({"app": "HearShape"}, headers={"Cache-Control": "no-store"})
+
+
 @app.post("/api/browser-tab")
 async def post_browser_tab(request: Request):
     if not is_extension_or_same_origin(request):

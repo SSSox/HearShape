@@ -258,5 +258,14 @@ class CompanionRequestTests(unittest.TestCase):
             request(host=host, origin=f"chrome-extension://{session_store.COMPANION_CHROME_ID}")))
 
 
+class CompanionHelloTests(unittest.IsolatedAsyncioTestCase):
+    async def test_server_names_itself_to_the_extension(self):
+        from test_alpha_hardening import AlphaHardeningTests
+        client = AlphaHardeningTests("test_selective_settings_export_and_import_preview_and_apply")
+        host = f"{session_store.HOST}:{session_store.PORT}"
+        status, raw = await client._asgi_request("GET", "/api/companion/hello", headers={"host": host})
+        self.assertEqual((status, json.loads(raw)), (200, {"app": "HearShape"}))
+
+
 if __name__ == "__main__":
     unittest.main()
