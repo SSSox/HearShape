@@ -108,7 +108,8 @@ def _decode_extra_audio(path: Path) -> tuple[np.ndarray, int] | None:
         try:
             proc = subprocess.run(
                 [
-                    ffmpeg, "-v", "error", "-i", str(path),
+                    # Only the file itself: a playlist-like file must not make ffmpeg open other files or addresses.
+                    ffmpeg, "-v", "error", "-protocol_whitelist", "file", "-i", str(path),
                     "-t", "600", "-ac", "1", "-ar", str(RATE), "-f", "s16le", "-",
                 ],
                 capture_output=True,
@@ -272,7 +273,7 @@ def decode_audio_file_with_meta(
         attempted_decoder = True
         try:
             proc = subprocess.run(
-                [ffmpeg, "-v", "error", "-i", "pipe:0", "-t", str(int(probe_cap)), "-ac", "1", "-ar", "16000", "-f", "s16le", "-"],
+                [ffmpeg, "-v", "error", "-protocol_whitelist", "pipe", "-i", "pipe:0", "-t", str(int(probe_cap)), "-ac", "1", "-ar", "16000", "-f", "s16le", "-"],
                 input=data,
                 capture_output=True,
                 timeout=30,

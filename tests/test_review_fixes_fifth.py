@@ -219,5 +219,31 @@ class DeviceSwitchTests(unittest.TestCase):
         self.assertEqual(ring.available_seconds(), 3.0)
 
 
+class FfmpegInputTests(unittest.TestCase):
+    def test_ffmpeg_may_open_only_the_given_input(self):
+        import local_catalog
+        calls = []
+
+        def run(args, **_):
+            calls.append(args)
+            return SimpleNamespace(returncode=1, stdout=b"")
+
+        with mock.patch.object(local_catalog.shutil, "which", return_value="ffmpeg"), \
+                mock.patch.object(local_catalog.subprocess, "run", run), \
+                tempfile.TemporaryDirectory() as folder:
+            track = Path(folder) / "song.opus"
+            track.write_bytes(b"#EXTM3U\nfile:///C:/secret.txt\n")
+            local_catalog._decode_extra_audio(track)
+            try:
+                local_catalog.decode_audio_file_with_meta(track.read_bytes(), "song.opus")
+            except Exception:
+                pass
+        self.assertEqual(len(calls), 2)
+        for args, allowed in zip(calls, ("file", "pipe")):
+            at = args.index("-protocol_whitelist")
+            self.assertEqual(args[at + 1], allowed)
+            self.assertLess(at, args.index("-i"))
+
+
 if __name__ == "__main__":
     unittest.main()
