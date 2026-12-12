@@ -46,5 +46,19 @@ class PreferenceSaveTests(unittest.TestCase):
                 self.assertFalse(session_store._save_app_prefs(state))
 
 
+class FingerprintCacheTests(unittest.TestCase):
+    def test_failed_save_stays_pending(self):
+        import local_catalog
+        with tempfile.TemporaryDirectory() as folder:
+            catalog = local_catalog.LocalCatalog(None, threading.Event(), cache_path=Path(folder) / "cache.json.gz")
+            catalog._dirty = True
+            with mock.patch.object(local_catalog.gzip, "open", side_effect=OSError("disk full")):
+                catalog.save_cache()
+            self.assertTrue(catalog._dirty)
+            catalog.save_cache()
+            self.assertFalse(catalog._dirty)
+            self.assertTrue((Path(folder) / "cache.json.gz").is_file())
+
+
 if __name__ == "__main__":
     unittest.main()

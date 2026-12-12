@@ -569,6 +569,8 @@ class LocalCatalog:
             os.replace(tmp_path, self._cache_path)
         except OSError as err:
             log.warning("Could not save local fingerprint cache: %s", err)
+            with self._lock:
+                self._dirty = True  # still unsaved: the next save, or the one at exit, tries again
 
     def _load_cache(self) -> None:
         if self._cache_path is None or not self._cache_path.exists():
