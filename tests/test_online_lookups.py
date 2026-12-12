@@ -40,7 +40,8 @@ class ShazamRetryAfterTests(unittest.IsolatedAsyncioTestCase):
             await client.request("POST", "https://amp.shazam.com/discovery/v5/en-US/GB/iphone/-/tag/1/2")
 
         longest = max(client._host_pause_until.values()) - time.monotonic()
-        self.assertLessEqual(longest, SHAZAM_RETRY_AFTER_CAP)
+        # A clock that has not ticked since the pause was set leaves float rounding above the cap.
+        self.assertLessEqual(longest, SHAZAM_RETRY_AFTER_CAP + 1e-6)
 
 
 class EnricherCacheTests(unittest.IsolatedAsyncioTestCase):
