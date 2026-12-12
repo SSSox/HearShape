@@ -1533,6 +1533,8 @@
     padding: 10px 12px; border-radius: var(--r-card); margin-bottom: 12px;
     background: var(--fill-2); border: 1px solid var(--border-strong);
   }
+  .wiz-start-now-box { margin-top: 12px; margin-bottom: 0; }
+  .wiz-section-gap { margin-top: 12px; }
   .wiz-start-now-box small { display: block; font-size: .75rem; color: var(--text-2); margin-top: 2px; }
   .wiz-section-label { font-size: .875rem; font-weight: 600; color: var(--text); margin-bottom: 8px; }
   .wiz-lang-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }

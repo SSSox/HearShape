@@ -67,6 +67,7 @@
         online_previews: true,
         library_dir: '',
       };
+      this.modeChosen = false;
       this.devices = [];
       this.diag = null;
       this.snapshot = null;
@@ -124,6 +125,8 @@
           else if (selDev?.kind === 'microphone') this.draft.source_kind = 'mic';
           else this.draft.source_kind = 'specific';
           this.draft.offline_mode = Boolean(snap.offline_mode);
+          // Running the wizard again starts from the saved answer; the first run has none.
+          this.modeChosen = Boolean(snap.setup_completed);
           this.draft.privacy_mode = Boolean(snap.privacy_mode);
           this.draft.online_covers = snap.online_covers !== false;
           this.draft.online_lyrics = snap.online_lyrics !== false;
@@ -390,7 +393,7 @@
         ? {
             app_lang: this.draft.app_lang,
             ui_mode: 'standard',
-            offline_mode: true,
+            offline_mode: Boolean(this.draft.offline_mode),
             privacy_mode: Boolean(this.draft.privacy_mode || this.snapshot?.privacy_forced_by_env),
             allow_model_downloads: false,
           }
@@ -542,14 +545,30 @@
           <button type="button" class="wiz-pill ${this.draft.app_lang === code ? 'active' : ''}" data-wiz-lang="${code}">
             ${escHtml(labels[code] || code)}
           </button>`).join('');
+        // Recognition is asked on the first screen and has no preset answer: a quick start in local-only mode names nothing.
+        const offForced = Boolean(this.snapshot?.offline_forced_by_env);
+        const chosen = this.modeChosen || offForced;
+        const local = Boolean(this.draft.offline_mode) || offForced;
+        const hasLib = Boolean((this.draft.library_dir || '').trim() || Number(this.snapshot?.library_status?.indexed || 0) > 0);
+        const startHint = chosen
+          ? `${this.t('wizard.start_now_base')} · ${this.t(local ? 'wizard.step4.local_title' : 'wizard.step4.online_title')}`
+          : this.t('wizard.start_now_pick');
         return `
-          <div class="wiz-start-now-box">
-            <small>${escHtml(this.t('wizard.start_now_hint'))}</small>
-            <div class="wiz-warn-box" role="note">${escHtml(this.t('wizard.start_now_warn'))}</div>
-            <button type="button" class="ctrl-btn primary" id="wizStartNowBtn" ${this.saving ? 'disabled' : ''}>${escHtml(this.t('wizard.start_now'))}</button>
-          </div>
           <h3 id="wizStepHeading" class="wiz-section-label" tabindex="-1">${escHtml(this.t('wizard.step1.title'))}</h3>
           <div class="wiz-lang-row">${langBtns}</div>
+          <h3 class="wiz-section-label">${escHtml(this.t('wizard.step1.recognition_title'))}</h3>
+          <div class="wiz-cards-2">
+            <button type="button" class="wiz-card ${chosen && !local ? 'active' : ''}" data-wiz-offline="0" ${offForced ? 'disabled' : ''}>
+              <strong>${escHtml(this.t('wizard.step4.online_title'))}</strong>
+              <span>${escHtml(this.t('wizard.step4.online_desc'))}</span>
+            </button>
+            <button type="button" class="wiz-card ${chosen && local ? 'active' : ''}" data-wiz-offline="1">
+              <strong>${escHtml(this.t('wizard.step4.local_title'))}${offForced ? ' (ENV)' : ''}</strong>
+              <span>${escHtml(this.t('wizard.step4.local_desc'))}</span>
+            </button>
+          </div>
+          ${chosen && local && !hasLib ? `<div class="wiz-warn-box" role="note">${escHtml(this.t('wizard.start_now_warn'))}</div>` : ''}
+          <h3 class="wiz-section-label wiz-section-gap">${escHtml(this.t('wizard.step1.mode_title'))}</h3>
           <div class="wiz-cards-2">
             <button type="button" class="wiz-card ${this.draft.ui_mode === 'standard' ? 'active' : ''}" data-wiz-mode="standard">
               <strong>${escHtml(this.t('wizard.step1.std_title'))}</strong>
@@ -559,6 +578,10 @@
               <strong>${escHtml(this.t('wizard.step1.pro_title'))}</strong>
               <span>${escHtml(this.t('wizard.step1.pro_desc'))}</span>
             </button>
+          </div>
+          <div class="wiz-start-now-box">
+            <small id="wizStartNowHint">${escHtml(startHint)}</small>
+            <button type="button" class="ctrl-btn primary" id="wizStartNowBtn" aria-describedby="wizStartNowHint" ${this.saving || !chosen ? 'disabled' : ''}>${escHtml(this.t('wizard.start_now'))}</button>
           </div>`;
       }
 
@@ -985,6 +1008,7 @@
       root.querySelectorAll('[data-wiz-offline]').forEach(btn => {
         btn.addEventListener('click', () => {
           this.draft.offline_mode = btn.dataset.wizOffline === '1';
+          this.modeChosen = true;
           this.render({ focusHeading: false });
         });
       });
