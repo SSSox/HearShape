@@ -49,7 +49,7 @@ class ModelDownloadCancelTests(unittest.TestCase):
             def start(self):
                 started.append(self.target)
 
-        with mock.patch.dict(os.environ, {"HEARSHAPE_OFFLINE": "0"}), \
+        with mock.patch.dict(os.environ, {"HEARSHAPE_OFFLINE": "0", "HEARSHAPE_AUTO_DOWNLOAD_MODELS": ""}), \
                 mock.patch.object(model_manager, "has_valid_yamnet", return_value=False), \
                 mock.patch.object(model_manager, "detect_onnx_python", return_value="inprocess"), \
                 mock.patch.object(model_manager.threading, "Thread", LateThread), \
