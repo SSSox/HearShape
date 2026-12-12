@@ -125,5 +125,29 @@ class LearningAtExitTests(unittest.IsolatedAsyncioTestCase):
         rec.close()
 
 
+class ModelDownloadCancelTests(unittest.TestCase):
+    def test_cancel_before_the_download_thread_starts_is_kept(self):
+        import model_manager
+        started = []
+
+        class LateThread:
+            def __init__(self, target, **_):
+                self.target = target
+
+            def start(self):
+                started.append(self.target)
+
+        with mock.patch.dict(os.environ, {"HEARSHAPE_OFFLINE": "0"}), \
+                mock.patch.object(model_manager, "has_valid_yamnet", return_value=False), \
+                mock.patch.object(model_manager, "detect_onnx_python", return_value="inprocess"), \
+                mock.patch.object(model_manager.threading, "Thread", LateThread), \
+                mock.patch.object(model_manager, "_download_yamnet_files", return_value=True) as download:
+            self.assertTrue(model_manager.schedule_yamnet_download(None, allow_auto=True))
+            model_manager.cancel_yamnet_download()
+            started[0]()
+            download.assert_not_called()
+        model_manager._DOWNLOAD_CANCEL.clear()
+
+
 if __name__ == "__main__":
     unittest.main()

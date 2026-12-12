@@ -248,9 +248,14 @@ def cancel_yamnet_download() -> bool:
         return running
 
 
-def download_yamnet_model(model_dir: Path | None = None, *, offline: bool = False) -> bool:
-    """Download the model once even if asked twice; a cancel also drops the waiting request."""
-    cancels = _cancel_count
+def download_yamnet_model(model_dir: Path | None = None, *, offline: bool = False, cancels: int | None = None) -> bool:
+    """Download the model once even if asked twice; a cancel also drops the waiting request.
+
+    `cancels` is the cancel count the caller read when it decided to download: a cancel that
+    arrives before this function starts running still counts.
+    """
+    if cancels is None:
+        cancels = _cancel_count
     with _ONE_DOWNLOAD:
         if cancels != _cancel_count:
             return False
@@ -313,7 +318,7 @@ def schedule_yamnet_download(
         return False
 
     def worker():
-        if download_yamnet_model(model_dir, offline=offline) and on_ready is not None:
+        if download_yamnet_model(model_dir, offline=offline, cancels=cancels) and on_ready is not None:
             try:
                 on_ready()
             except Exception:
@@ -322,6 +327,7 @@ def schedule_yamnet_download(
     with _DOWNLOAD_LOCK:
         if _DOWNLOAD_STATE["running"]:
             return False
+        cancels = _cancel_count
     threading.Thread(target=worker, name="hearshape-yamnet-dl", daemon=True).start()
     return True
 
