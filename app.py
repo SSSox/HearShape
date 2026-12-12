@@ -1158,6 +1158,8 @@ async def _finish_gpu_setup(state) -> None:
         while not check.done():
             await asyncio.wait({check}, timeout=1.0)
             publish(state)
+        if not check.cancelled() and check.exception() is not None:
+            log.warning("Could not try the graphics card: %s", check.exception())
     publish(state)
 
 

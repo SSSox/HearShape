@@ -192,5 +192,20 @@ class BufferLabelTests(unittest.TestCase):
         self.assertEqual(buffer_lookup_label(raw, rate, channels), "Из буфера (последние 3с)")
 
 
+class GpuSetupTests(unittest.IsolatedAsyncioTestCase):
+    async def test_failed_card_check_is_logged(self):
+        import app as app_module
+
+        def broken():
+            raise RuntimeError("driver crashed")
+
+        state = SimpleNamespace(recognizer=SimpleNamespace(whisper_device="auto", apply_whisper_device=broken))
+        with mock.patch.object(app_module, "gpu_pack_status", return_value={"downloading": False}), \
+                mock.patch.object(app_module, "publish"), \
+                self.assertLogs(app_module.log, "WARNING") as logs:
+            await app_module._finish_gpu_setup(state)
+        self.assertIn("driver crashed", logs.output[0])
+
+
 if __name__ == "__main__":
     unittest.main()
