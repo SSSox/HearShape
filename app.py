@@ -4,6 +4,7 @@ import csv
 from datetime import datetime
 import http.client
 import io
+import inspect
 import json
 import os
 from pathlib import Path
@@ -251,7 +252,7 @@ async def recognize_windows(state, stop: threading.Event, windows: asyncio.Queue
             if hasattr(recognizer, "export_session"):
                 state.recognition_session = recognizer.export_session()
             drain = getattr(recognizer, "drain_learning", None)
-            if asyncio.iscoroutinefunction(drain):
+            if inspect.iscoroutinefunction(drain):
                 await drain()
             recognizer.close()
             state.recognizer = None
