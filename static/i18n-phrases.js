@@ -1323,6 +1323,7 @@
  "Контекст": "Context",
  "Поток": "Stream",
  "Подборка не найдена": "Collection not found",
+ "Не удалось записать подборки на диск, изменение не применено": "Could not write collections to disk, the change was not applied",
  "Подборка": "Collection",
  "Не удалось удалить архив с диска": "Could not delete the archive from disk",
  "Музыка": "Music",

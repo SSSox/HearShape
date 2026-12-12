@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections import OrderedDict
 import hmac
+import copy
 import json
 import os
 from pathlib import Path
@@ -1021,6 +1022,7 @@ def load_collections(path: Path | None) -> dict[str, list[dict]]:
 
 
 def save_collections(path: Path | None, collections: dict[str, list[dict]]) -> None:
+    """Write the collections file; an OSError reaches the caller, which must not report the edit as kept."""
     if path is None:
         return
     try:
@@ -1029,7 +1031,8 @@ def save_collections(path: Path | None, collections: dict[str, list[dict]]) -> N
         tmp.write_text(json.dumps(collections, ensure_ascii=False, indent=2), encoding="utf-8")
         os.replace(tmp, path)
     except OSError as err:
-        log.debug("Could not save local collections: %s", err)
+        log.warning("Could not save local collections: %s", err)
+        raise
 
 
 def mutate_collections(
@@ -1046,7 +1049,8 @@ def mutate_collections(
     cols = getattr(state, "collections", None)
     if not isinstance(cols, dict):
         cols = load_collections(getattr(state, "collections_path", None))
-        state.collections = cols
+    # Edited on a copy: a rejected or unsaved change must not stay in the running program.
+    cols = copy.deepcopy(cols)
     cname = str(name or "").strip()[:48]
     msg = ""
 
@@ -1147,6 +1151,7 @@ def mutate_collections(
         raise ValueError("Неизвестное действие с подборками")
 
     save_collections(getattr(state, "collections_path", None), cols)
+    state.collections = cols
     return cols, msg
 
 

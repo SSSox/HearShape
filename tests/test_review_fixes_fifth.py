@@ -28,6 +28,14 @@ class CollectionEditTests(unittest.TestCase):
                 mutate_collections(state, action, name="New", **extra)
             self.assertEqual(list(state.collections), ["Избранное"], action)
 
+    def test_unsaved_edit_is_not_kept_or_reported_as_done(self):
+        with tempfile.TemporaryDirectory() as folder:
+            state = SimpleNamespace(collections={"Избранное": []}, collections_path=Path(folder) / "collections.json")
+            with mock.patch.object(session_store.os, "replace", side_effect=OSError("disk full")):
+                with self.assertRaises(OSError):
+                    mutate_collections(state, "create", name="New")
+            self.assertEqual(list(state.collections), ["Избранное"])
+
 
 if __name__ == "__main__":
     unittest.main()

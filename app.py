@@ -1858,7 +1858,11 @@ async def import_settings_bundle(request: Request):
         except ValueError as err:
             collections_error = JSONResponse({"message": str(err)}, status_code=400)
             return
-        save_collections(getattr(state, "collections_path", None), merged)
+        try:
+            save_collections(getattr(state, "collections_path", None), merged)
+        except OSError:
+            collections_error = JSONResponse({"message": COLLECTIONS_NOT_SAVED}, status_code=500)
+            return
         state.collections = merged
 
     if need_visual:
@@ -2089,6 +2093,9 @@ async def get_collections(request: Request):
     return {"collections": cols}
 
 
+COLLECTIONS_NOT_SAVED = "Не удалось записать подборки на диск, изменение не применено"
+
+
 @app.post("/api/collections")
 async def update_collections(request: Request):
     if not is_same_origin(request):
@@ -2111,6 +2118,8 @@ async def update_collections(request: Request):
         )
     except ValueError as err:
         return JSONResponse({"message": str(err)}, status_code=400)
+    except OSError:
+        return JSONResponse({"message": COLLECTIONS_NOT_SAVED}, status_code=500)
     return {"collections": cols, "message": msg}
 
 
