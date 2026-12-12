@@ -104,5 +104,26 @@ class CompanionTabTests(unittest.TestCase):
         self.assertNotEqual(merged["firefox"].url, "https://www.youtube.com/watch?v=a")
 
 
+class LearningAtExitTests(unittest.IsolatedAsyncioTestCase):
+    async def test_learning_in_progress_is_waited_for(self):
+        from local_catalog import LocalCatalog
+        from recognition import Recognition
+        with mock.patch.dict(os.environ, {}, clear=True):
+            rec = Recognition(None, mock.Mock(), LocalCatalog(None, threading.Event(), cache_path=None))
+        release, learned = threading.Event(), []
+
+        def learn(track, clip, rate):
+            release.wait(2.0)
+            learned.append(track["title"])
+            return True
+
+        rec.local = SimpleNamespace(learn=learn)
+        rec._schedule_learn({"title": "Song", "artist": "Band"}, np.zeros(16000 * 5, dtype=np.float32), 16000)
+        threading.Timer(0.2, release.set).start()
+        await rec.drain_learning()
+        self.assertEqual(learned, ["Song"])
+        rec.close()
+
+
 if __name__ == "__main__":
     unittest.main()

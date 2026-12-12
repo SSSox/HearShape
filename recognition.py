@@ -612,9 +612,18 @@ class Recognition:
         # Copies, so that the background thread owns immutable data.
         clips = [samples[at:at + step].copy() for at in starts if len(samples) - at >= rate * 3.5]
         try:
-            asyncio.create_task(self._learn_bg(dict(track), clips, rate))
+            task = asyncio.create_task(self._learn_bg(dict(track), clips, rate))
         except RuntimeError:
-            pass
+            return
+        pending = self.__dict__.setdefault("_learn_tasks", set())
+        pending.add(task)
+        task.add_done_callback(pending.discard)
+
+    async def drain_learning(self, timeout: float = 5.0) -> None:
+        """Wait for fingerprints still being learned, so that the save at exit includes them."""
+        pending = set(self.__dict__.get("_learn_tasks") or ())
+        if pending:
+            await asyncio.wait(pending, timeout=timeout)
 
     async def _learn_bg(self, track: dict, clips: list[np.ndarray], rate: int) -> None:
         try:

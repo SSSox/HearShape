@@ -249,6 +249,8 @@ async def recognize_windows(state, stop: threading.Event, windows: asyncio.Queue
         finally:
             if hasattr(recognizer, "export_session"):
                 state.recognition_session = recognizer.export_session()
+            if hasattr(recognizer, "drain_learning"):
+                await recognizer.drain_learning()
             recognizer.close()
             state.recognizer = None
             await asyncio.to_thread((getattr(state, "catalog", None) or catalog).save_cache)
