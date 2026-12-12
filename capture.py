@@ -332,6 +332,15 @@ class _CallbackAudioStream:
             pass
 
 
+def _viz_with_source(on_viz, source):
+    """Tag each frame with its device and keep `wanted`, which lets the reader skip the FFT with no viewer."""
+    def publish_viz(frame):
+        on_viz(frame | {"_source": source})
+
+    publish_viz.wanted = getattr(on_viz, "wanted", None)
+    return publish_viz
+
+
 def capture_audio(
     stop,
     on_status,
@@ -382,8 +391,7 @@ def capture_audio(
                 ) and device_id != "default"
                 source = str(device["index"]), dev_name, isolated_candidate
 
-                def publish_viz(frame):
-                    on_viz(frame | {"_source": source})
+                publish_viz = _viz_with_source(on_viz, source) if on_viz is not None else None
 
                 stream = _CallbackAudioStream(
                     audio,
@@ -391,7 +399,7 @@ def capture_audio(
                     channels=channels,
                     rate=rate,
                     block=block,
-                    on_viz=publish_viz if on_viz is not None else None,
+                    on_viz=publish_viz,
                 )
                 with closing(stream):
                     cur_key = f"{dev_idx_str}:{dev_name}"

@@ -166,5 +166,22 @@ class StretchLengthTests(unittest.TestCase):
             native_dsp.set_native_enabled(was)
 
 
+class VisualizerCallbackTests(unittest.TestCase):
+    def test_source_wrapper_keeps_the_no_viewer_check(self):
+        import capture
+        seen = []
+        wrapped = capture._viz_with_source(lambda frame: seen.append(frame), ("1", "Speakers", False))
+        self.assertIsNone(wrapped.wanted)
+
+        def with_check(frame):
+            seen.append(frame)
+
+        with_check.wanted = lambda: False
+        wrapped = capture._viz_with_source(with_check, ("1", "Speakers", False))
+        self.assertIs(wrapped.wanted, with_check.wanted)
+        wrapped({"level": 1})
+        self.assertEqual(seen, [{"level": 1, "_source": ("1", "Speakers", False)}])
+
+
 if __name__ == "__main__":
     unittest.main()
