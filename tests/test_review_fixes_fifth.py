@@ -68,7 +68,7 @@ class SettingsImportTests(unittest.IsolatedAsyncioTestCase):
         client = AlphaHardeningTests("test_selective_settings_export_and_import_preview_and_apply")
         state = app_module.app.state
         with tempfile.TemporaryDirectory() as folder:
-            state.visual_path = Path(folder) / "visualizer.json"
+            state.visual_path = state.visual_config_path = Path(folder) / "visualizer.json"
             state.app_prefs_path = Path(folder) / "app_prefs.json"
             state.collections_path = Path(folder) / "collections.json"
             state.visual_config = before = normalize_config({"widget": {"opacity": 1.0}})
@@ -96,7 +96,7 @@ class SettingsImportTests(unittest.IsolatedAsyncioTestCase):
         client = AlphaHardeningTests("test_selective_settings_export_and_import_preview_and_apply")
         state = app_module.app.state
         with tempfile.TemporaryDirectory() as folder:
-            state.visual_path = Path(folder) / "visualizer.json"
+            state.visual_path = state.visual_config_path = Path(folder) / "visualizer.json"
             state.app_prefs_path = Path(folder) / "app_prefs.json"
             state.collections_path = Path(folder) / "collections.json"
             state.visual_config = before = normalize_config({"widget": {"opacity": 1.0}})
