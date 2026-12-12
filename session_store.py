@@ -802,8 +802,9 @@ def load_app_prefs(cache_dir: Path) -> dict:
     return prefs
 
 
-def _save_app_prefs(state) -> None:
-    """Persist app preferences atomically to disk."""
+def _save_app_prefs(state) -> bool:
+    """Persist app preferences atomically to disk; False when a file could not be written."""
+    saved = True
     app_path = getattr(state, "app_prefs_path", None)
     hist_path = getattr(state, "history_prefs_path", None)
     if app_path is None and hist_path is not None:
@@ -838,16 +839,19 @@ def _save_app_prefs(state) -> None:
             tmp = app_path.with_suffix(".json.tmp")
             tmp.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
             os.replace(tmp, app_path)
-        except OSError:
-            pass
+        except OSError as err:
+            log.warning("Could not save app preferences: %s", err)
+            saved = False
     if hist_path is not None:
         try:
             hist_path.parent.mkdir(parents=True, exist_ok=True)
             tmp = hist_path.with_suffix(".json.tmp")
             tmp.write_text(json.dumps({"persist_history": payload["persist_history"]}), encoding="utf-8")
             os.replace(tmp, hist_path)
-        except OSError:
-            pass
+        except OSError as err:
+            log.warning("Could not save history preferences: %s", err)
+            saved = False
+    return saved
 
 
 def build_sanitized_diagnostic_report(state) -> dict:

@@ -1907,6 +1907,10 @@
         return false;
       }
       syncServerSettings(data);
+      if (data.prefs_saved === false) {
+        if (feedbackId) setCfgFeedback(feedbackId, 'Применено до перезапуска: настройки не записались на диск', 'error');
+        return true;
+      }
       if (feedbackId) {
         setCfgFeedback(feedbackId, okText, 'success');
         const el = byId(feedbackId);

@@ -37,5 +37,14 @@ class CollectionEditTests(unittest.TestCase):
             self.assertEqual(list(state.collections), ["Избранное"])
 
 
+class PreferenceSaveTests(unittest.TestCase):
+    def test_failed_write_is_reported(self):
+        with tempfile.TemporaryDirectory() as folder:
+            state = SimpleNamespace(app_prefs_path=Path(folder) / "app_prefs.json", history_prefs_path=None, offline_mode=True)
+            self.assertTrue(session_store._save_app_prefs(state))
+            with mock.patch.object(session_store.os, "replace", side_effect=OSError("read-only")):
+                self.assertFalse(session_store._save_app_prefs(state))
+
+
 if __name__ == "__main__":
     unittest.main()

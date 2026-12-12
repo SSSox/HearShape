@@ -1608,8 +1608,7 @@ async def update_config(request: Request):
     if isinstance(payload.get("library_dir"), str):
         state.library_dir = payload["library_dir"].strip()[:360]
         prefs_changed = True
-    if prefs_changed:
-        _save_app_prefs(state)
+    prefs_saved = _save_app_prefs(state) if prefs_changed else True
     scene_graph = getattr(state, "scene_graph", None)
     if scene_graph is not None and any(k in payload for k in ("sensitivity", "dedupe_events", "group_sounds")):
         scene_graph.configure(
@@ -1624,6 +1623,8 @@ async def update_config(request: Request):
             recognizer.update_credentials(credentials)
     publish(state)
     return {
+        # False: the change works now but was not written, so a restart brings the old value back.
+        "prefs_saved": prefs_saved,
         "mode": getattr(state, "mode", "auto"),
         "rescue_mode": getattr(state, "rescue_mode", "auto"),
         "device": getattr(state, "device", "default"),
