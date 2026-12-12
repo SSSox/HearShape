@@ -90,5 +90,19 @@ class SettingsImportTests(unittest.IsolatedAsyncioTestCase):
             self.assertIs(state.visual_config, before)
 
 
+class CompanionTabTests(unittest.TestCase):
+    def test_report_from_one_browser_is_not_given_to_another(self):
+        from audio_origin import AudioOriginWatcher, parse_origin_record
+        watcher = AudioOriginWatcher(threading.Event(), enabled=False, get_device_name=lambda: "Speakers")
+        chrome = parse_origin_record("chrome.exe", "Song A - YouTube", "", device="Speakers", peak=0.4)
+        firefox = parse_origin_record("firefox.exe", "Podcast - Mozilla Firefox", "", device="Speakers", peak=0.4)
+        watcher._all_sessions = [chrome, firefox]
+        watcher.update_browser_tab({"browser": "chrome", "url": "https://www.youtube.com/watch?v=a", "title": "Song A - YouTube", "audible": True})
+        merged = {item.process: item for item in watcher._merge_companion_into_sessions([chrome, firefox], "Speakers")}
+        self.assertTrue(merged["chrome"].via_companion)
+        self.assertFalse(merged["firefox"].via_companion)
+        self.assertNotEqual(merged["firefox"].url, "https://www.youtube.com/watch?v=a")
+
+
 if __name__ == "__main__":
     unittest.main()

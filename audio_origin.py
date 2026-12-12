@@ -798,6 +798,8 @@ class AudioOriginWatcher:
         updated: list[AudioOrigin] = []
         matched_procs: set[str] = set()
         new_pins: dict[str, AudioOrigin] = {}
+        # A report under an unknown browser name belongs to the only browser playing, never to one of several.
+        lone_browser = sum(1 for item in sessions if item.is_browser) == 1
 
         for item in sessions:
             if not item.is_browser:
@@ -806,7 +808,7 @@ class AudioOriginWatcher:
 
             # Priority 1: Exact audible tab from HearShape Browser Companion extension
             tab = companion.get(item.process)
-            if tab is None and len(companion) == 1:
+            if tab is None and lone_browser and len(companion) == 1:
                 tab = next(iter(companion.values()))
             if tab is not None:
                 matched_procs.add(tab["process"])
