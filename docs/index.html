@@ -209,7 +209,7 @@
       <article class="shot-card">
         <a class="shot-frame" href="./assets/screenshots/wizard.png"><img src="./assets/screenshots/wizard.png" alt="First-run setup wizard" loading="lazy"></a>
         <h3>Setup wizard</h3>
-        <p>Six steps on first launch. The first one asks how to recognize music: online, or Local only, where no audio or metadata leaves the PC.</p>
+        <p>Two steps on first launch. The first asks how to recognize music: online, or Local only, where no audio or metadata leaves the PC. The second checks that HearShape hears your computer.</p>
       </article>
     </div>
   </section>
@@ -225,6 +225,15 @@
           <li><span>Compare its SHA-256 with the <code>.sha256</code> file on the same page.</span></li>
           <li><span>Run it. The file is self-signed, so SmartScreen warns about an unknown publisher: choose More info, then Run anyway.</span></li>
           <li><span>Start HearShape. The setup wizard opens at <code>http://127.0.0.1:8000</code>; no internet and no separate Python are needed.</span></li>
+        </ol>
+      </div>
+      <div class="card">
+        <h3>Portable, no install</h3>
+        <ol class="steps">
+          <li><span>Download the file that ends in <code>-portable.zip</code> from the <a href="https://github.com/SSSox/HearShape/releases/latest">latest release</a>.</span></li>
+          <li><span>Right-click the ZIP and choose Extract All. HearShape does not run from inside the archive.</span></li>
+          <li><span>Open the extracted folder and run <code>HearShape.exe</code>. If SmartScreen warns, choose More info, then Run anyway.</span></li>
+          <li><span>Keep <code>HearShape.exe</code> next to the <code>app</code> folder. For a desktop icon, create a shortcut instead of moving the file.</span></li>
         </ol>
       </div>
       <div class="card">

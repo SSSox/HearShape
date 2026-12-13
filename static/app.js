@@ -4197,18 +4197,8 @@
   });
 
   if (window.HearShapeWizard) {
-    window.HearShapeWizard.onFinishAction = (action) => {
+    window.HearShapeWizard.onFinishAction = () => {
       document.documentElement.dataset.setupCompleted = '1';
-      if (action === 'open_widget') {
-        fetch('/api/visual/window', {
-          method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ mode: 'desktop' }),
-        }).catch(() => {});
-      } else if (action === 'setup_obs') {
-        byId('tabOverlay')?.click();
-      } else if (action === 'open_visualizer_demo') {
-        byId('tabOrb')?.click();
-      }
     };
   }
   if (window.HearShapeI18n) {

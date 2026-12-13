@@ -10,18 +10,18 @@ const LOCK_FILE: &str = "requirements-lock.txt";
 const MIN_PYTHON: (u32, u32) = (3, 11);
 const NEEDS_INTERNET: &str = "The first launch needs an internet connection: HearShape downloads its Python packages from pypi.org. Connect to the internet (or check your proxy or firewall) and start HearShape again.";
 
+/// Where the app sits next to HearShape.exe: beside it (installer, source checkout),
+/// in `app\` (portable ZIP, so that HearShape.exe is the only thing to start) or one level up.
+fn app_dir_near(exe_dir: &Path) -> Option<PathBuf> {
+    [Some(exe_dir.to_path_buf()), Some(exe_dir.join("app")), exe_dir.parent().map(Path::to_path_buf)]
+        .into_iter()
+        .flatten()
+        .find(|dir| dir.join("app.py").is_file())
+}
+
 fn resolve_app_dir() -> PathBuf {
-    if let Ok(exe) = env::current_exe() {
-        if let Some(dir) = exe.parent() {
-            if dir.join("app.py").is_file() {
-                return dir.to_path_buf();
-            }
-            if let Some(parent) = dir.parent() {
-                if parent.join("app.py").is_file() {
-                    return parent.to_path_buf();
-                }
-            }
-        }
+    if let Some(found) = env::current_exe().ok().as_deref().and_then(Path::parent).and_then(app_dir_near) {
+        return found;
     }
     if let Ok(local_app_data) = env::var("LOCALAPPDATA") {
         let installed = PathBuf::from(local_app_data).join("HearShape");
@@ -255,6 +255,109 @@ fn ensure_or_repair_venv(
     }
 }
 
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum Lang {
+    En,
+    Ru,
+    Ko,
+    Ja,
+    Zh,
+}
+
+/// The few lines a first-time user must understand follow the Windows display language.
+#[cfg(windows)]
+fn ui_lang() -> Lang {
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn GetUserDefaultUILanguage() -> u16;
+    }
+    // SAFETY: takes no arguments and only reads a user setting.
+    lang_from_langid(unsafe { GetUserDefaultUILanguage() })
+}
+
+#[cfg(not(windows))]
+fn ui_lang() -> Lang {
+    Lang::En
+}
+
+fn lang_from_langid(langid: u16) -> Lang {
+    match langid & 0x3ff {
+        0x19 => Lang::Ru,
+        0x12 => Lang::Ko,
+        0x11 => Lang::Ja,
+        0x04 => Lang::Zh,
+        _ => Lang::En,
+    }
+}
+
+/// The console window is HearShape itself: closing it stops the app.
+fn window_title(lang: Lang) -> &'static str {
+    match lang {
+        Lang::En => "HearShape - close this window to quit",
+        Lang::Ru => "HearShape - закройте это окно, чтобы выйти",
+        Lang::Ko => "HearShape - 종료하려면 이 창을 닫으세요",
+        Lang::Ja => "HearShape - 終了するにはこのウィンドウを閉じてください",
+        Lang::Zh => "HearShape - 关闭此窗口即可退出",
+    }
+}
+
+fn running_note(lang: Lang) -> &'static str {
+    match lang {
+        Lang::En => "HearShape opens in your browser. Keep this window open while you use it; closing it quits HearShape.",
+        Lang::Ru => "HearShape откроется в браузере. Не закрывайте это окно, пока пользуетесь программой: закрытое окно выключает HearShape.",
+        Lang::Ko => "HearShape가 브라우저에서 열립니다. 사용하는 동안 이 창을 닫지 마세요. 창을 닫으면 HearShape가 종료됩니다.",
+        Lang::Ja => "HearShape はブラウザーで開きます。使用中はこのウィンドウを閉じないでください。閉じると HearShape は終了します。",
+        Lang::Zh => "HearShape 会在浏览器中打开。使用期间请不要关闭此窗口，关闭后 HearShape 将退出。",
+    }
+}
+
+/// Explorer, 7-Zip and WinRAR start an EXE opened inside an archive from a temporary copy without the rest of it.
+fn extract_first(lang: Lang) -> &'static str {
+    match lang {
+        Lang::En => "HearShape was started from inside the ZIP archive and cannot run there. Close this window, right-click the downloaded ZIP, choose \"Extract All\", open the extracted folder and start HearShape.exe.",
+        Lang::Ru => "HearShape запущен прямо из ZIP-архива и так не работает. Закройте это окно, нажмите на скачанный архив правой кнопкой, выберите «Извлечь все», откройте получившуюся папку и запустите HearShape.exe.",
+        Lang::Ko => "HearShape를 ZIP 압축 파일 안에서 실행해서 작동할 수 없습니다. 이 창을 닫고 내려받은 ZIP을 마우스 오른쪽 단추로 클릭해 \"압축 풀기\"를 선택한 다음, 풀린 폴더에서 HearShape.exe를 실행하세요.",
+        Lang::Ja => "HearShape が ZIP ファイルの中から起動されたため、動作できません。このウィンドウを閉じ、ダウンロードした ZIP を右クリックして「すべて展開」を選び、展開したフォルダーの HearShape.exe を起動してください。",
+        Lang::Zh => "HearShape 是直接在 ZIP 压缩包里启动的，无法运行。请关闭此窗口，右键单击下载的 ZIP，选择“全部解压缩”，然后打开解压出的文件夹并运行 HearShape.exe。",
+    }
+}
+
+fn keep_in_folder(lang: Lang) -> &'static str {
+    match lang {
+        Lang::En => "HearShape.exe must stay in its folder, next to the \"app\" folder. Move it back, and to start HearShape from the desktop use a shortcut: right-click HearShape.exe > Send to > Desktop (create shortcut).",
+        Lang::Ru => "HearShape.exe должен лежать в своей папке, рядом с папкой «app». Верните его обратно, а для запуска с рабочего стола сделайте ярлык: правая кнопка на HearShape.exe > «Отправить» > «Рабочий стол (создать ярлык)».",
+        Lang::Ko => "HearShape.exe는 \"app\" 폴더 옆, 원래 폴더에 있어야 합니다. 다시 옮겨 놓고, 바탕 화면에서 실행하려면 바로 가기를 만드세요: HearShape.exe를 마우스 오른쪽 단추로 클릭 > 보내기 > 바탕 화면(바로 가기 만들기).",
+        Lang::Ja => "HearShape.exe は「app」フォルダーと同じフォルダーに置いておく必要があります。元に戻し、デスクトップから起動するにはショートカットを作成してください: HearShape.exe を右クリック >「送る」>「デスクトップ (ショートカットを作成)」。",
+        Lang::Zh => "HearShape.exe 必须留在原来的文件夹里，和“app”文件夹放在一起。请把它移回去；要从桌面启动，请创建快捷方式：右键单击 HearShape.exe >“发送到”>“桌面快捷方式”。",
+    }
+}
+
+fn started_from_temp_copy(exe: &Path) -> bool {
+    // canonicalize adds the \\?\ prefix and fails for a path that is gone; Windows paths ignore case.
+    let plain = |p: &Path| {
+        let full = fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf());
+        let text = full.to_string_lossy().to_lowercase();
+        PathBuf::from(text.strip_prefix(r"\\?\").unwrap_or(&text))
+    };
+    plain(exe).starts_with(plain(&env::temp_dir()))
+}
+
+#[cfg(windows)]
+fn set_window_title(title: &str) {
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn SetConsoleTitleW(title: *const u16) -> i32;
+    }
+    let wide: Vec<u16> = title.encode_utf16().chain(std::iter::once(0)).collect();
+    // SAFETY: `wide` is a NUL-terminated UTF-16 string that outlives the call.
+    unsafe {
+        SetConsoleTitleW(wide.as_ptr());
+    }
+}
+
+#[cfg(not(windows))]
+fn set_window_title(_title: &str) {}
+
 /// Started by double-click, the console would close before an error can be read.
 fn fail(code: u8) -> ExitCode {
     if io::stdin().is_terminal() && io::stdout().is_terminal() {
@@ -333,13 +436,15 @@ fn main() -> ExitCode {
         };
     }
 
+    let lang = ui_lang();
     if !app_py.is_file() {
-        eprintln!(
-            "[HearShape] Could not find app.py in {}. Run the HearShape installer or place HearShape.exe next to app.py.",
-            app_dir.display()
-        );
+        let exe = env::current_exe().unwrap_or_default();
+        let advice = if started_from_temp_copy(&exe) { extract_first(lang) } else { keep_in_folder(lang) };
+        eprintln!("[HearShape] {advice}");
+        eprintln!("[HearShape] app.py was not found next to {}.", exe.display());
         return fail(2);
     }
+    set_window_title(window_title(lang));
 
     let (mut py_bin, mut py_args) = match find_python(&app_dir) {
         Some(found) => found,
@@ -379,6 +484,7 @@ fn main() -> ExitCode {
     }
 
     println!("=== HearShape {VERSION} ({host_arch}) ===");
+    println!("{}", running_note(lang));
     println!("Starting local server at http://127.0.0.1:8000 ...");
 
     let mut cmd = Command::new(&py_bin);
@@ -452,6 +558,37 @@ mod tests {
         fs::write(&bundled_py, b"").unwrap();
         assert_eq!(find_python(&tmp).unwrap().0, bundled_py);
         let _ = fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn finds_the_app_beside_the_exe_or_in_the_portable_app_folder() {
+        let tmp = env::temp_dir().join(format!("hearshape_launcher_layout_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&tmp);
+        let top = tmp.join("HearShape-v1");
+        fs::create_dir_all(top.join("app")).unwrap();
+        assert_eq!(app_dir_near(&top), None, "HearShape.exe copied away from the app finds nothing");
+        fs::write(top.join("app").join("app.py"), "").unwrap();
+        assert_eq!(app_dir_near(&top), Some(top.join("app")), "portable ZIP: HearShape.exe + app\\");
+        fs::write(top.join("app.py"), "").unwrap();
+        assert_eq!(app_dir_near(&top), Some(top.clone()), "installer and source tree: app.py beside the exe");
+        let _ = fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn an_exe_run_from_an_archive_preview_is_recognised() {
+        let zip_preview = env::temp_dir().join("Temp1_HearShape-v1-portable.zip").join("HearShape-v1").join("HearShape.exe");
+        assert!(started_from_temp_copy(&zip_preview));
+        assert!(!started_from_temp_copy(Path::new(r"C:\Users\someone\Downloads\HearShape-v1\HearShape.exe")));
+    }
+
+    #[test]
+    fn launcher_messages_follow_the_windows_display_language() {
+        assert_eq!(lang_from_langid(0x0419), Lang::Ru);
+        assert_eq!(lang_from_langid(0x0412), Lang::Ko);
+        assert_eq!(lang_from_langid(0x0411), Lang::Ja);
+        assert_eq!(lang_from_langid(0x0804), Lang::Zh);
+        assert_eq!(lang_from_langid(0x0409), Lang::En);
+        assert_eq!(lang_from_langid(0x0407), Lang::En, "languages without a translation get English");
     }
 
     #[test]

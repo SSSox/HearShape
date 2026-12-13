@@ -1451,13 +1451,14 @@
 
   /* First-Run Setup Wizard Modal */
   body.wizard-open { overflow: hidden; }
+  /* Anchored near the top, not centred: a step that grows does not move what is under the pointer. */
   .wizard-backdrop {
-    position: fixed; inset: 0; z-index: 120; padding: 16px;
-    display: flex; align-items: center; justify-content: center;
+    position: fixed; inset: 0; z-index: 120; padding: max(16px, 12vh) 16px 16px;
+    display: flex; align-items: flex-start; justify-content: center;
     background: rgba(7,8,14,.78); backdrop-filter: blur(10px);
   }
   .wizard-modal {
-    width: min(680px, 100%); max-height: calc(100vh - 32px); overflow: hidden;
+    width: min(680px, 100%); max-height: calc(100vh - max(16px, 12vh) - 16px); overflow: hidden;
     background: var(--surface); border: 1px solid var(--border-strong); border-radius: var(--r-panel);
     padding: 16px 20px; box-shadow: 0 24px 64px rgba(0,0,0,.65);
     display: flex; flex-direction: column; gap: 12px;
@@ -1469,33 +1470,6 @@
   .wiz-progress-row { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
   .wiz-progress { display: flex; gap: 6px; flex: 1; }
   .wiz-step-counter { font-size: .75rem; color: var(--text-3); white-space: nowrap; font-variant-numeric: tabular-nums; }
-  .wiz-opt-details {
-    border-radius: var(--r-card); background: var(--fill-1); border: 1px solid var(--border);
-    overflow: hidden;
-  }
-  .wiz-opt-summary {
-    display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
-    padding: 10px 12px; cursor: pointer; font-size: .8125rem; list-style: none; user-select: none;
-  }
-  .wiz-opt-summary::-webkit-details-marker { display: none; }
-  .wiz-opt-summary::before { content: ''; width: 6px; height: 6px; flex-shrink: 0; margin: 0 8px 0 2px; border: solid var(--text-3); border-width: 0 1.5px 1.5px 0; transform: rotate(-45deg); transition: transform .2s ease; }
-  .wiz-opt-details[open] > .wiz-opt-summary::before { transform: rotate(45deg); }
-  .wiz-opt-pill {
-    margin-left: auto; font-size: .75rem; color: var(--text-2); padding: 2px 8px; border-radius: var(--r-chip);
-    background: var(--fill-2); border: 1px solid var(--border); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  }
-  .wiz-opt-body { padding: 4px 12px 12px; display: flex; flex-direction: column; gap: 6px; font-size: .75rem; border-top: 1px solid var(--border); }
-  .wiz-summary-grid {
-    display: grid; gap: 6px; padding: 10px 12px; border-radius: var(--r-card);
-    background: var(--fill-2); border: 1px solid var(--border-strong);
-  }
-  .wiz-sum-row {
-    display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap;
-    font-size: .8125rem; padding: 4px 0; border-bottom: 1px solid var(--border);
-  }
-  .wiz-sum-row:last-child { border-bottom: none; }
-  .wiz-sum-k { color: var(--text-2); font-size: .75rem; }
-  .wiz-sum-v { color: var(--text); text-align: right; overflow-wrap: anywhere; }
   .danger-btn {
     border-color: var(--danger-border) !important;
     color: var(--danger-text) !important;
@@ -1522,20 +1496,9 @@
   .wiz-error-main ul { margin: 4px 0 0 16px; padding: 0; font-size: .75rem; color: var(--danger-text); }
   /* Headings get focus from code so screen readers announce the step; no ring for that. */
   .wiz-section-label:focus, .wiz-section-label:focus-visible { outline: none; }
-  .wiz-prov-block { border-top: 1px solid var(--border); padding-top: 4px; }
-  .wiz-prov-block:first-of-type { border-top: none; padding-top: 0; }
-  .wiz-prov-form { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; padding: 8px; border-radius: var(--r-ctl); background: var(--fill-1); border: 1px solid var(--border); }
   .wiz-dot { flex: 1; height: 4px; border-radius: 999px; background: var(--fill-3); }
   .wiz-dot.done { background: var(--text-3); }
   .wiz-dot.active { background: var(--accent); }
-  .wiz-start-now-box {
-    display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
-    padding: 10px 12px; border-radius: var(--r-card); margin-bottom: 12px;
-    background: var(--fill-2); border: 1px solid var(--border-strong);
-  }
-  .wiz-start-now-box { margin-top: 12px; margin-bottom: 0; }
-  .wiz-section-gap { margin-top: 12px; }
-  .wiz-start-now-box small { display: block; font-size: .75rem; color: var(--text-2); margin-top: 2px; }
   .wiz-section-label { font-size: .875rem; font-weight: 600; color: var(--text); margin-bottom: 8px; }
   .wiz-lang-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
   .wiz-pill {
@@ -1544,42 +1507,52 @@
   }
   .wiz-pill.active { background: var(--accent-soft); border-color: var(--accent-border); color: var(--text); }
   .wiz-cards-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-  .wiz-cards-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
   .wiz-card {
-    text-align: left; padding: 12px 12px; border-radius: var(--r-card); cursor: pointer; font-family: inherit;
+    position: relative; text-align: left; padding: 12px 40px 12px 12px; border-radius: var(--r-card); cursor: pointer; font-family: inherit;
     background: var(--fill-2); border: 1px solid var(--border); color: var(--text);
     display: flex; flex-direction: column; gap: 4px;
   }
-  .wiz-card.active { background: var(--fill-2); border-color: var(--accent-border); }
+  .wiz-card:disabled { cursor: not-allowed; opacity: .55; }
+  /* The chosen card is marked by a ring with a tick, not by colour alone. */
+  .wiz-card::after {
+    content: ''; position: absolute; top: 12px; right: 12px; width: 16px; height: 16px; box-sizing: border-box;
+    border-radius: 50%; border: 1.5px solid var(--text-3);
+  }
+  .wiz-card.active { border-color: var(--accent-border); }
+  .wiz-card.active::after {
+    border-color: var(--accent); background: var(--accent) no-repeat center / 10px 10px
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M2 5.2l2 2 4-4.4' fill='none' stroke='%23111' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  }
+  .wiz-pill.active { box-shadow: inset 0 0 0 1px var(--accent-border); }
+  .wiz-card strong, .wiz-check-card strong { font-size: .8125rem; font-weight: 600; }
   .wiz-card span { font-size: .75rem; color: var(--text-2); line-height: 1.4; }
   .wiz-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
-  .wiz-signal-row { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
-  .wiz-diag-box {
-    margin-top: 10px; padding: 8px 12px; border-radius: var(--r-ctl); font-size: .75rem; color: var(--text-2); line-height: 1.45;
-    background: var(--fill-2); border: 1px solid var(--border);
-  }
+  .wiz-signal-row { display: flex; align-items: center; gap: 12px; margin-top: 16px; }
+  .wiz-meter { flex: 1; height: 12px; }
+  .wiz-signal-hint { display: block; margin-top: 8px; min-height: 2.8em; }
+  .wiz-signal-hint[data-audio-state="signal"] { color: var(--ok-text); }
+  .wiz-source-field { margin-top: 16px; }
+  .wiz-source-field select { max-width: none; width: 100%; }
+  .wiz-local-box { margin-top: 12px; display: flex; flex-direction: column; gap: 4px; }
+  .wiz-local-box .wiz-row { margin-top: 4px; }
+  .wiz-lib-input { flex: 1; min-width: 160px; }
   .wiz-hint { font-size: .75rem; color: var(--text-2); line-height: 1.4; }
-  .wiz-grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 8px; }
   .wiz-field { display: flex; flex-direction: column; gap: 4px; font-size: .75rem; color: var(--text-2); }
   .wiz-check-card {
     display: flex; align-items: flex-start; gap: 10px; margin-top: 10px; padding: 10px 12px;
     border-radius: var(--r-card); background: var(--fill-1); border: 1px solid var(--border); cursor: pointer;
   }
   .wiz-check-card small { display: block; font-size: .75rem; color: var(--text-2); margin-top: 2px; }
-  .wiz-opt-grid { display: flex; flex-direction: column; gap: 8px; }
-  .wiz-prov-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; padding: 4px 0; }
-  .wiz-prov-row small { color: var(--text-3); }
-  .wiz-prov-right { display: flex; align-items: center; gap: 6px; }
-  .wiz-inline-check { display: flex; align-items: center; gap: 8px; font-size: .75rem; color: var(--text-2); cursor: pointer; }
+  .wiz-check-card input { margin-top: 2px; }
   .wizard-foot {
     display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-shrink: 0;
     padding-top: 10px; border-top: 1px solid var(--border); background: var(--surface);
   }
-  .wiz-foot-right { display: flex; gap: 8px; flex-wrap: wrap; }
+  .wiz-foot-right { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; justify-content: flex-end; }
   @media (max-width: 560px) {
     .wizard-backdrop { padding: 8px; }
     .wizard-modal { padding: 12px 16px; max-height: calc(100vh - 16px); }
-    .wiz-cards-2, .wiz-cards-3, .wiz-grid-2 { grid-template-columns: 1fr; }
+    .wiz-cards-2 { grid-template-columns: 1fr; }
   }
 
   /* Red HIDE / SHOW orb preview toggle in top-right of #orbStage */

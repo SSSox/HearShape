@@ -1514,7 +1514,7 @@ test('i18n supports all 5 Alpha locales with full key parity and independent OBS
   assert.equal(i18n.resolveViewerLang('', 'en'), 'en');
 });
 
-test('wizard preserves settings via patch, stays open on HTTP 409 without switching app lang, previews selected device, and shows FPS profile cap', async () => {
+test('wizard preserves settings via patch, stays open on HTTP 409 without switching app lang and previews the selected device', async () => {
   const fs = require('node:fs');
   const path = require('node:path');
   const vm = require('node:vm');
@@ -1580,12 +1580,8 @@ test('wizard preserves settings via patch, stays open on HTTP 409 without switch
   wiz.draft.profile = 'eco';
   wiz.draft.fps = 120;
 
-  // Check FPS profile cap + measured FPS summary
-  const summary = wiz.formatPerfSummary();
-  assert.ok(summary.includes('120') && summary.includes('30') && summary.includes('58'), `unexpected FPS summary: ${summary}`);
-
   // 1. Simulate HTTP 409 on both /api/config and /api/visual
-  await wiz.applyAndFinish('open_app', { startImmediately: false });
+  await wiz.applyAndFinish('open_app');
   assert.equal(wiz.isOpen, true, 'Wizard MUST remain open when save returns 409');
   assert.equal(wiz.draft.app_lang, 'ja', 'Entered draft language must be preserved for retry');
   assert.equal(sb.HearShapeI18n.getLang(), 'zh-Hans', 'App language MUST NOT switch when server returns 409');
@@ -1610,7 +1606,7 @@ test('wizard preserves settings via patch, stays open on HTTP 409 without switch
     }
     return { ok: true, status: 200, json: async () => body || {} };
   };
-  await wiz.applyAndFinish('open_app', { startImmediately: false });
+  await wiz.applyAndFinish('open_app');
   assert.equal(wiz.isOpen, true, 'Wizard MUST remain open when /api/visual fails after /api/config succeeded');
   assert.equal(sb.HearShapeI18n.getLang(), 'zh-Hans', 'App language MUST NOT switch on partial save failure');
   assert.ok(!fetched.some(r => r.body?.setup_completed === true), 'setup_completed MUST NOT be persisted when /api/visual fails');
@@ -1618,7 +1614,7 @@ test('wizard preserves settings via patch, stays open on HTTP 409 without switch
 
   // 2. Retry succeeds when both /api/config and /api/visual return 200 -> finalizes setup_completed=true, closes wizard, switches app language
   fetched = [];
-  await wiz.applyAndFinish('open_app', { startImmediately: false });
+  await wiz.applyAndFinish('open_app');
   assert.equal(wiz.isOpen, false, 'Wizard should close once both saves and completion succeed');
   assert.equal(sb.HearShapeI18n.getLang(), 'ja', 'App language should switch only after save succeeds');
   const setupDoneReq = fetched.find(r => r.url === '/api/config' && r.body?.setup_completed === true);
@@ -1639,13 +1635,13 @@ test('wizard preserves settings via patch, stays open on HTTP 409 without switch
   wiz.signalLevel = 0;
   const stSilent = wiz.getAudioSignalState();
   assert.equal(stSilent.state, 'silence');
-  assert.ok(stSilent.hintText.includes('Звука нет'));
+  assert.ok(stSilent.hintText.includes('Пока тихо'));
 
   wiz.signalLevel = 0.61;
   const stSig = wiz.getAudioSignalState();
   assert.equal(stSig.state, 'signal');
   assert.ok(stSig.meterText.includes('61%'));
-  assert.ok(!stSig.hintText.includes('Звука нет'), 'Silence hint MUST disappear when signal is 61%');
+  assert.ok(!stSig.hintText.includes('Пока тихо'), 'Silence hint MUST disappear when signal is 61%');
 
   wiz.diag = { state: 'disconnected', checks: [] };
   const stDisc = wiz.getAudioSignalState();
@@ -1656,21 +1652,13 @@ test('wizard preserves settings via patch, stays open on HTTP 409 without switch
   const stSwitch = wiz.getAudioSignalState();
   assert.equal(stSwitch.state, 'switching');
 
-  // 5. Step 5 honest provider statuses & collapsed optional sections
-  wiz.draft.offline_mode = false;
-  wiz.step = 5;
-  const step5Html = wiz.renderStepBody();
-  assert.ok(step5Html.includes('Выбран для онлайн-поиска'), 'Shazam must say Selected for online search instead of Ready');
-  assert.ok(step5Html.includes('Проверить настройку'), 'Provider test button must say Check configuration');
-  assert.ok(step5Html.includes('<details class="wiz-opt-details"'), 'Step 5 sections must be collapsible');
-
-  // Last: "Start immediately" keeps the privacy mode the user already has
+  // Last: running the wizard again keeps the privacy mode the user already has
   fetched = [];
   wiz.syncFromState({ privacy_mode: true, setup_completed: true }, [], null);
   wiz.open(1);
-  await wiz.applyAndFinish('open_app', { startImmediately: true });
-  const quickCfg = fetched.find(r => r.url === '/api/config' && 'privacy_mode' in (r.body || {}));
-  assert.equal(quickCfg.body.privacy_mode, true, 'Start immediately must not switch Privacy Mode off');
+  await wiz.applyAndFinish('open_app');
+  const againCfg = fetched.find(r => r.url === '/api/config' && 'privacy_mode' in (r.body || {}));
+  assert.equal(againCfg.body.privacy_mode, true, 'Running the wizard again must not switch Privacy Mode off');
 });
 
 test('OBS theme conflict prompt makes Save as copy primary and requires confirmation before overwriting', async () => {

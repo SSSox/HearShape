@@ -1,61 +1,144 @@
-// First-run wizard, step 1: the recognition mode is asked before a quick start is possible.
+// First-run wizard: two steps, the recognition mode is asked before anything can be saved.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const vm = require('node:vm');
 
-const wizard = fs.readFileSync(path.join(__dirname, '..', 'static', 'wizard.js'), 'utf8').replace(/\r\n/g, '\n');
-const from = wizard.indexOf('    renderStepBody() {');
-const to = wizard.indexOf('      if (this.step === 2) {', from);
-assert.ok(from !== -1 && to !== -1);
-const body = wizard.slice(from + '    renderStepBody() {'.length, to);
-const renderStepOne = new Function('escHtml', 'i18n', `return function () {${body}};`)((text) => String(text), () => null);
+const STATIC = path.join(__dirname, '..', 'static');
 
-const nextSource = wizard.match(/\n    canGoNext\(\) \{([\s\S]*?)\n    \}\n/)[1];
-const canGoNext = (state) => new Function(nextSource).call({ step: 1, saving: false, modeChosen: false, snapshot: {}, ...state });
+function loadWizard({ pickFolder } = {}) {
+  const requests = [];
+  const sb = {
+    document: {
+      activeElement: null,
+      documentElement: { lang: 'ru', dataset: {} },
+      body: { appendChild() {}, classList: { add() {}, remove() {}, contains: () => false } },
+      createElement: () => ({
+        innerHTML: '', hidden: false, attrs: {},
+        setAttribute(k, v) { this.attrs[k] = String(v); },
+        addEventListener() {}, querySelector: () => null, querySelectorAll: () => [], contains: () => false,
+      }),
+      getElementById: () => null, querySelector: () => null, querySelectorAll: () => [], dispatchEvent() {},
+    },
+    localStorage: { getItem: () => null, setItem() {} },
+    matchMedia: () => ({ matches: false }),
+    setTimeout: () => 0, clearTimeout() {},
+    fetch: async (url, opts = {}) => {
+      const body = opts.body ? JSON.parse(opts.body) : null;
+      requests.push({ url, body });
+      if (url === '/api/devices') {
+        return { ok: true, status: 200, json: async () => ({ devices: [
+          { id: 'default', kind: 'loopback' },
+          { id: '7', name: 'Headset Mic', kind: 'microphone' },
+        ] }) };
+      }
+      if (url === '/api/library/pick-folder' && pickFolder) return pickFolder();
+      return { ok: true, status: 200, json: async () => body || {} };
+    },
+    Math, Number, Object, Array, String, Boolean, JSON, Map, Set, Promise,
+  };
+  sb.window = sb;
+  for (const file of ['i18n.js', 'wizard.js']) {
+    vm.runInNewContext(fs.readFileSync(path.join(STATIC, file), 'utf8'), sb);
+  }
+  sb.HearShapeI18n.setLang('en', { silent: true });
+  const wiz = sb.HearShapeWizard;
+  wiz.syncFromState({ setup_completed: false, app_lang: 'en', offline_mode: true, device: 'default' }, [], null);
+  return { wiz, requests };
+}
 
-test('Next waits for the recognition mode on step 1 only', () => {
-  assert.match(wizard, /id="wizNextBtn" \$\{this\.canGoNext\(\) \? '' : 'disabled'\}/);
-  assert.equal(canGoNext({}), false);
-  assert.equal(canGoNext({ modeChosen: true }), true);
-  assert.equal(canGoNext({ snapshot: { offline_forced_by_env: true } }), true);
-  assert.equal(canGoNext({ step: 2 }), true);
-  assert.equal(canGoNext({ modeChosen: true, saving: true }), false);
+const html = (wiz) => wiz.el.innerHTML;
+const nextButton = (wiz) => html(wiz).match(/<button[^>]*id="wizNextBtn"[^>]*>/)[0];
+const pressedModes = (wiz) => [...html(wiz).matchAll(/class="wiz-card active" data-wiz-offline="(\d)" aria-pressed="true"/g)].map((m) => m[1]);
+
+test('a fresh profile opens the wizard with two steps', () => {
+  const { wiz } = loadWizard();
+  assert.equal(wiz.isOpen, true);
+  assert.equal(wiz.maxStep, 2);
+  assert.match(html(wiz), /Step 1 of 2/);
 });
 
-const page = (extra = {}) => renderStepOne.call({
-  step: 1, saving: false, modeChosen: false, snapshot: {},
-  draft: { app_lang: 'en', ui_mode: 'standard', offline_mode: true, library_dir: '' },
-  t: (key) => key,
-  ...extra,
-});
-const startButton = (html) => html.match(/<button[^>]*id="wizStartNowBtn"[^>]*>/)[0];
-const activeCards = (html) => [...html.matchAll(/class="wiz-card active" data-wiz-offline="(\d)"/g)].map((m) => m[1]);
-
-test('nothing is preselected and a quick start waits for the answer', () => {
-  const html = page();
-  assert.deepEqual(activeCards(html), []);
-  assert.match(startButton(html), / disabled/);
-  assert.match(html, /wizard\.start_now_pick/);
-  assert.doesNotMatch(html, /wizard\.start_now_warn/);
+test('nothing is preselected and Next says what it waits for', () => {
+  const { wiz } = loadWizard();
+  assert.deepEqual(pressedModes(wiz), []);
+  assert.match(nextButton(wiz), / disabled/);
+  assert.match(html(wiz), /id="wizNextHint"[^>]*>Choose how to recognize music</);
+  assert.doesNotMatch(html(wiz), /Back</, 'the first step has nothing to go back to');
 });
 
-test('online recognition allows a quick start without the empty-library warning', () => {
-  const html = page({ modeChosen: true, draft: { app_lang: 'en', ui_mode: 'standard', offline_mode: false, library_dir: '' } });
-  assert.deepEqual(activeCards(html), ['0']);
-  assert.doesNotMatch(startButton(html), / disabled/);
-  assert.match(html, /wizard\.step4\.online_title<\/small>/);
-  assert.doesNotMatch(html, /wizard\.start_now_warn/);
+test('choosing online offers the speech filter, choosing local asks for a music folder', () => {
+  const { wiz } = loadWizard();
+  wiz.modeChosen = true;
+  wiz.draft.offline_mode = false;
+  wiz.render();
+  assert.deepEqual(pressedModes(wiz), ['0']);
+  assert.doesNotMatch(nextButton(wiz), / disabled/);
+  assert.doesNotMatch(html(wiz), /wizNextHint/);
+  assert.match(html(wiz), /id="wizPrivacyCheck"/);
+  assert.doesNotMatch(html(wiz), /wizLibraryPickBtn/);
+
+  wiz.draft.offline_mode = true;
+  wiz.render();
+  assert.deepEqual(pressedModes(wiz), ['1']);
+  assert.match(html(wiz), /without it this mode recognizes no songs/);
+  assert.match(html(wiz), /id="wizLibraryPickBtn"/);
+  assert.doesNotMatch(html(wiz), /wizPrivacyCheck/);
+
+  wiz.draft.library_dir = 'C:/Music';
+  wiz.render();
+  assert.doesNotMatch(html(wiz), /without it this mode recognizes no songs/, 'the warning goes once a folder is given');
 });
 
-test('local only warns when there is no music of one\'s own', () => {
-  const chosen = { modeChosen: true };
-  assert.match(page(chosen), /wizard\.start_now_warn/);
-  assert.deepEqual(activeCards(page(chosen)), ['1']);
-  const withLibrary = page({ ...chosen, draft: { app_lang: 'en', ui_mode: 'standard', offline_mode: true, library_dir: 'C:/Music' } });
-  assert.doesNotMatch(withLibrary, /wizard\.start_now_warn/);
+test('local only forced by the environment needs no answer', () => {
+  const { wiz } = loadWizard();
+  wiz.snapshot.offline_forced_by_env = true;
+  wiz.render();
+  assert.doesNotMatch(nextButton(wiz), / disabled/);
+  assert.match(html(wiz), /data-wiz-offline="0" aria-pressed="false" disabled/);
 });
 
-test('a quick start saves the mode that was picked', () => {
-  assert.match(wizard, /ui_mode: 'standard',\n\s+offline_mode: Boolean\(this\.draft\.offline_mode\),/);
+test('the sound step listens to the computer by default and lists microphones by name', async () => {
+  const { wiz } = loadWizard();
+  await wiz.fetchDiagnostics();
+  wiz.modeChosen = true;
+  wiz.step = 2;
+  wiz.render();
+  const page = html(wiz);
+  assert.match(page, /Sound check/);
+  assert.match(page, /<option value="default" selected>Computer sound/);
+  assert.match(page, /<option value="7" >Microphone: Headset Mic<\/option>/);
+  assert.match(page, /id="wizSignalFill"/);
+  assert.match(page, /id="wizDoneBtn"/);
+  assert.doesNotMatch(page, /wizNextBtn/);
+});
+
+test('finishing saves the chosen mode, source and speech filter and leaves the settings level alone', async () => {
+  const { wiz, requests } = loadWizard();
+  wiz.modeChosen = true;
+  wiz.draft.offline_mode = false;
+  wiz.draft.privacy_mode = true;
+  wiz.draft.device = '7';
+  await wiz.applyAndFinish('open_app');
+  const saved = requests.find((r) => r.url === '/api/config' && 'offline_mode' in (r.body || {}));
+  assert.equal(saved.body.offline_mode, false);
+  assert.equal(saved.body.privacy_mode, true);
+  assert.equal(saved.body.device, '7');
+  assert.equal('ui_mode' in saved.body, false);
+  assert.ok(requests.some((r) => r.body?.setup_completed === true));
+  assert.equal(wiz.isOpen, false);
+});
+
+test('without a system folder dialog the local step offers a path field', async () => {
+  const { wiz } = loadWizard({ pickFolder: () => ({ ok: false, status: 501, json: async () => ({ supported: false }) }) });
+  wiz.modeChosen = true;
+  wiz.draft.offline_mode = true;
+  wiz.render();
+  let pickHandler;
+  wiz.el.querySelector = (sel) => (sel === '#wizLibraryPickBtn'
+    ? { addEventListener: (_e, fn) => { pickHandler = fn; } } : null);
+  wiz.bindEvents();
+  await pickHandler();
+  assert.match(html(wiz), /id="wizLibraryInput"/);
+  assert.match(html(wiz), /Enter the path manually/);
 });

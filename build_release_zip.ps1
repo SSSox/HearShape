@@ -27,7 +27,7 @@ if (-not $Version) {
 $distDir = Join-Path $repoRoot "dist"
 New-Item -ItemType Directory -Path $distDir -Force | Out-Null
 
-$zipName = "HearShape-$Version-win64.zip"
+$zipName = "HearShape-$Version-source.zip"
 $zipPath = Join-Path $distDir $zipName
 $shaPath = "$zipPath.sha256"
 

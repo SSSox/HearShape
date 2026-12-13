@@ -56,10 +56,19 @@ HearShape listens to what your computer is playing and names the track, includin
 
 HearShape runs on Windows 10 and 11 (x64). The installer and the portable ZIP carry their own Python with every required package, so there is nothing else to install.
 
-1. Download `HearShape-v0.2.1-Setup.exe` from the [latest release](https://github.com/SSSox/HearShape/releases/latest). A portable ZIP is on the same page.
+1. Download `HearShape-v0.2.1-Setup.exe` from the [latest release](https://github.com/SSSox/HearShape/releases/latest).
 2. Compare the file's SHA-256 with the `.sha256` file next to it.
 3. Run the installer. The binaries are signed with a self-signed certificate, so Windows SmartScreen shows an unknown publisher warning: choose **More info → Run anyway** after checking the checksum.
 4. Start HearShape. The setup wizard opens at `http://127.0.0.1:8000`. No internet is needed for this.
+
+Portable version, nothing to install:
+
+1. Download the file that ends in `-portable.zip` from the same release page.
+2. Right-click it and choose **Extract All**. HearShape does not run from inside the ZIP.
+3. Open the extracted folder and double-click `HearShape.exe`, the only file at the top. SmartScreen asks once, as above.
+4. HearShape opens in your browser. The black console window is HearShape itself: keep it open while you use the app and close it to quit.
+
+The `app` folder next to `HearShape.exe` holds the program and your settings. To move the portable copy, move the whole folder.
 
 To run from source instead, with [Python 3.11 or newer](https://www.python.org/downloads/windows/) installed:
 
@@ -95,7 +104,7 @@ python -m venv .venv
 | Windows 10/11, Python 3.11+ with the packages of `requirements-lock.txt` | Required. The installer and the portable ZIP bring both in their `python` folder | n/a |
 | Rust DSP library (`native/hearshape_native.dll`, x86-64 baseline, no AVX-512) | Optional, built from `rust/` in CI and release packaging | NumPy fallback (`HEARSHAPE_DISABLE_RUST=1` forces it) |
 | Microsoft Edge WebView2 Runtime | Optional, preinstalled on Windows 11 | Desktop widget opens in a frameless Edge `--app` window |
-| YAMNet ONNX (`onnxruntime` + `models/yamnet.onnx`) | Optional, downloaded only when you ask in the wizard or Settings, or with `HEARSHAPE_AUTO_DOWNLOAD_MODELS=1` | Built-in NumPy acoustic classifier |
+| YAMNet ONNX (`onnxruntime` + `models/yamnet.onnx`) | Optional, downloaded only when you ask in Settings, or with `HEARSHAPE_AUTO_DOWNLOAD_MODELS=1` | Built-in NumPy acoustic classifier |
 | FFmpeg or PyAV | Optional, for `.ogg` and `.opus` uploads | Windows Media Foundation decodes WAV, MP3, M4A, AAC, FLAC, WMA and MP4 |
 | `faster-whisper` | Optional, reads sung lyrics for cover search | Lyrics matching is skipped |
 | API keys for AudD, ACRCloud, AcoustID, AudioTag | Optional, in `.env` or Settings | Shazam, the local catalog and Deezer/iTunes preview matching |
@@ -119,7 +128,7 @@ Live audio scene
     └── Human speech · Discord · Voice channel [████░░]
 ```
 
-The first step of the setup wizard asks whether to recognize music online or in Local only mode. Until you answer, nothing is sent anywhere; optional models are downloaded only when you ask for them.
+The setup wizard has two steps. The first asks for the language and whether to recognize music online or in Local only mode; until you answer, nothing is sent anywhere. The second checks that HearShape hears the computer. Everything else starts with defaults you can change in Settings, and optional models are downloaded only when you ask for them.
 
 ### Sound events
 
@@ -230,7 +239,7 @@ On a computer with an NVIDIA graphics card, Settings has a *Lyrics recognition f
 
 ### YAMNet
 
-HearShape never downloads model files on first run or in Local only mode. To turn YAMNet on, install `onnxruntime`, restart HearShape and switch off Local only mode. Then download `models/yamnet.onnx` and `models/yamnet_class_map.csv` (about 15 MB, SHA-256 verified, cancellable) from the wizard or Settings, or set `HEARSHAPE_AUTO_DOWNLOAD_MODELS=1`.
+HearShape never downloads model files on first run or in Local only mode. To turn YAMNet on, install `onnxruntime`, restart HearShape and switch off Local only mode. Then download `models/yamnet.onnx` and `models/yamnet_class_map.csv` (about 15 MB, SHA-256 verified, cancellable) from Settings, or set `HEARSHAPE_AUTO_DOWNLOAD_MODELS=1`.
 
 If both download mirrors are unreachable, put the two files into `models/` yourself (or the folder named in `HEARSHAPE_MODELS_DIR`). HearShape uses them when their SHA-256 matches the values in `model_manager.py`.
 
@@ -308,7 +317,7 @@ powershell -ExecutionPolicy Bypass -File .\build_release_zip.ps1
 powershell -ExecutionPolicy Bypass -File .\build_exe_and_installer.ps1
 ```
 
-`build_exe_and_installer.ps1` writes `dist/HearShape.exe`, `dist/HearShape-v0.2.1-win-universal.zip` and `dist/HearShape-v0.2.1-Setup.exe` with SHA-256 checksums. It signs them with a local self-signed certificate (`CN=HearShape Self-Signed (SSSox)`) and exports only the public `.cer`. Before packing, it calls `build_python_runtime.ps1`, which downloads the official embeddable Python, checks its SHA-256 and installs `requirements-lock.txt` with hashes into the `python` folder of the ZIP and the installer.
+`build_exe_and_installer.ps1` writes `dist/HearShape.exe`, `dist/HearShape-v0.2.1-portable.zip` and `dist/HearShape-v0.2.1-Setup.exe` with SHA-256 checksums. It signs them with a local self-signed certificate (`CN=HearShape Self-Signed (SSSox)`) and exports only the public `.cer`. Before packing, it calls `build_python_runtime.ps1`, which downloads the official embeddable Python, checks its SHA-256 and installs `requirements-lock.txt` with hashes into the `python` folder of the ZIP and the installer.
 
 The version number lives in the `VERSION` file. The build scripts, launcher and installer read it, and `tests/test_version.py` checks the documents against it.
 

@@ -1,6 +1,6 @@
 ﻿<#
 .SYNOPSIS
-    Build self-signed Windows 10/11 HearShape.exe launcher, universal ZIP, and standalone Setup installer EXE.
+    Build self-signed Windows 10/11 HearShape.exe launcher, portable ZIP, and standalone Setup installer EXE.
 .DESCRIPTION
     1. Builds native Rust HearShape.exe launcher (portable x86-64 baseline; supports optional x86/arm64 Rust targets).
     2. Creates or reuses a local self-signed Authenticode code-signing certificate in Cert:\CurrentUser\My
@@ -284,7 +284,15 @@ $stageRoot = Join-Path $env:TEMP ("hearshape_pkg_" + [guid]::NewGuid().ToString(
 $stageApp = Join-Path $stageRoot "HearShape-$Version"
 $cargoTargetBase = Join-Path $stageRoot "cargo_target"
 $baseZip = Join-Path $stageRoot "git_ref.zip"
-$universalZip = Join-Path $distDir "HearShape-$Version-win-universal.zip"
+$portableZip = Join-Path $distDir "HearShape-$Version-portable.zip"
+# The installer copies its payload over an existing install, so it keeps the flat layout of earlier versions.
+$installerPayloadZip = Join-Path $stageRoot "installer_payload.zip"
+# Release files that people do not need to run HearShape: build scripts, contributor docs, the site and the sources of the EXEs.
+# start.bat is left out too: HearShape.exe is the one way to start a packaged HearShape.
+$devOnlyNames = @(
+    "build_exe_and_installer.ps1", "build_python_runtime.ps1", "build_release_zip.ps1",
+    "CONTRIBUTING.md", "CODE_OF_CONDUCT.md", "docs", "rust", "start.bat"
+)
 New-Item -ItemType Directory -Path $stageRoot -Force | Out-Null
 
 Add-Type -AssemblyName System.IO.Compression.FileSystem
@@ -376,9 +384,8 @@ try {
         $env:RUSTFLAGS = "-C target-cpu=x86-64"
     }
 
-    Write-Host "[3/6] Assembling clean universal Windows 10/11 archive from $Ref ($commit) + signed HearShape.exe ..." -ForegroundColor Cyan
-    if (Test-Path $universalZip) { Remove-Item -Force $universalZip }
-    Copy-Item -Force $launcherDist (Join-Path $stageApp "HearShape.exe")
+    Write-Host "[3/6] Assembling the portable ZIP and the installer payload from $Ref ($commit) + signed HearShape.exe ..." -ForegroundColor Cyan
+    if (Test-Path $portableZip) { Remove-Item -Force $portableZip }
     $stageNativeDir = Join-Path $stageApp "native"
     New-Item -ItemType Directory -Path $stageNativeDir -Force | Out-Null
     Copy-Item -Force $dllBuilt (Join-Path $stageNativeDir "hearshape_native.dll")
@@ -391,7 +398,7 @@ try {
 HearShape $Version — Windows 10 / 11 Architecture Support
 ========================================================
 - Windows 10 / 11 x64 (AMD64, target platform; no clean-machine acceptance test yet): Native HearShape.exe + portable x86-64 Rust DSP DLL (native/hearshape_native.dll, no AVX-512).
-- The python\ folder is a private x64 Python with every required package. HearShape.exe uses it, so no separate Python install and no network are needed to start.
+- The python folder is a private x64 Python with every required package. HearShape.exe uses it, so no separate Python install and no network are needed to start.
 - Windows 11 ARM64 / Windows 10-11 x86 (unverified on hardware): pure-NumPy DSP fallback is implemented in native_dsp.py (or architecture-specific DLL when built).
 
 Code Signing Notice:
@@ -399,32 +406,56 @@ HearShape.exe and HearShape-$Version-Setup.exe are signed with a self-signed cer
 Verify SHA-256 checksums before running.
 "@
     $archNote | Set-Content -Path (Join-Path $stageApp "WINDOWS_ARCH_SUPPORT.txt") -Encoding utf8
-    [System.IO.Compression.ZipFile]::CreateFromDirectory($stageApp, $universalZip, [System.IO.Compression.CompressionLevel]::Optimal, $true)
-    $uArchive = [System.IO.Compression.ZipFile]::OpenRead($universalZip)
-    try {
-        $uEntries = @($uArchive.Entries | ForEach-Object { $_.FullName -replace '\\', '/' })
-    } finally {
-        $uArchive.Dispose()
+
+    # Portable: HearShape.exe alone at the top, so that a downloaded and extracted folder has one thing to start.
+    # Installer: the same files flat, as earlier installs have them (their settings live beside app.py).
+    $portableTop = Join-Path $stageRoot "portable\HearShape-$Version"
+    $flatTop = Join-Path $stageRoot "flat\HearShape-$Version"
+    foreach ($dir in @((Join-Path $portableTop "app"), $flatTop)) {
+        New-Item -ItemType Directory -Path $dir -Force | Out-Null
+        Get-ChildItem -LiteralPath $stageApp -Force |
+            Where-Object { $devOnlyNames -notcontains $_.Name } |
+            Copy-Item -Destination $dir -Recurse -Force
     }
-    foreach ($req in @("HearShape.exe", "native/hearshape_native.dll", "app.py", "start.bat", "requirements-lock.txt", "VERSION", "legacy_names.py", "static/i18n-phrases.js", "static/hearshape-icon.png")) {
-        if ($uEntries -notcontains ("HearShape-$Version/" + $req)) {
-            throw "Universal ZIP missing required file: $req"
+    Copy-Item -Force $launcherDist (Join-Path $portableTop "HearShape.exe")
+    Copy-Item -Force $launcherDist (Join-Path $flatTop "HearShape.exe")
+    [System.IO.Compression.ZipFile]::CreateFromDirectory($portableTop, $portableZip, [System.IO.Compression.CompressionLevel]::Optimal, $true)
+    [System.IO.Compression.ZipFile]::CreateFromDirectory($flatTop, $installerPayloadZip, [System.IO.Compression.CompressionLevel]::Optimal, $true)
+
+    $appFiles = @("native/hearshape_native.dll", "app.py", "requirements-lock.txt", "VERSION", "legacy_names.py", "static/i18n-phrases.js", "static/hearshape-icon.png", "LICENSE", "THIRD_PARTY_NOTICES.md")
+    if (-not $SkipPythonRuntime) { $appFiles += "python/python.exe" }
+    foreach ($check in @(
+        @{ Zip = $portableZip; AppPrefix = "HearShape-$Version/app/"; Label = "Portable ZIP" },
+        @{ Zip = $installerPayloadZip; AppPrefix = "HearShape-$Version/"; Label = "Installer payload" }
+    )) {
+        $archive = [System.IO.Compression.ZipFile]::OpenRead($check.Zip)
+        try {
+            $entries = @($archive.Entries | ForEach-Object { $_.FullName -replace '\\', '/' })
+        } finally {
+            $archive.Dispose()
+        }
+        foreach ($req in @("HearShape-$Version/HearShape.exe") + @($appFiles | ForEach-Object { $check.AppPrefix + $_ })) {
+            if ($entries -notcontains $req) {
+                throw "$($check.Label) is missing $req"
+            }
+        }
+        # Third-party packages under python/ ship their own tests folders; the rule is about this project's files.
+        $bad = @($entries | Where-Object { $_ -notlike "$($check.AppPrefix)python/*" } | Where-Object { $_ -match '/tests/|/test_[^/]+\.(py|cjs|js)$|/\.github/|/rust/|/docs/|/build_[^/]+\.ps1$|/start\.bat$|/(?:Local-Docs|Private-Docs)/|/(?:FEATURES|ROADMAP|CHANGELOG)\.md$|PRE_RELEASE_CHECKLIST\.md$|PROVENANCE_AUDIT\.md$|PROJECT_STATUS\.md$' })
+        if ($bad.Count -gt 0) {
+            throw "$($check.Label) contains files people do not need: $($bad -join ', ')"
         }
     }
-    if (-not $SkipPythonRuntime -and $uEntries -notcontains "HearShape-$Version/python/python.exe") {
-        throw "Universal ZIP missing the bundled Python runtime (python/python.exe)"
+    # The top of the portable folder holds HearShape.exe and the app folder, nothing else.
+    $portableTopNames = @(Get-ChildItem -LiteralPath $portableTop -Force | ForEach-Object { $_.Name } | Sort-Object)
+    if (($portableTopNames -join ",") -ne "app,HearShape.exe") {
+        throw "Portable ZIP top folder must hold only HearShape.exe and app, found: $($portableTopNames -join ', ')"
     }
-    # Third-party packages under python/ ship their own tests folders; the rule is about this project's files.
-    $bad = @($uEntries | Where-Object { $_ -notlike "HearShape-$Version/python/*" } | Where-Object { $_ -match '/tests/|/test_[^/]+\.(py|cjs|js)$|/\.github/|/rust/target/|/(?:Local-Docs|Private-Docs)/|/(?:FEATURES|ROADMAP|CHANGELOG)\.md$|PRE_RELEASE_CHECKLIST\.md$|PROVENANCE_AUDIT\.md$|PROJECT_STATUS\.md$' })
-    if ($bad.Count -gt 0) {
-        throw "Universal ZIP contains excluded dev/private files: $($bad -join ', ')"
-    }
-    $zipHash = Write-Sha256File -FilePath $universalZip
+    $zipHash = Write-Sha256File -FilePath $portableZip
 
     Write-Host "[4/6] Building self-contained Windows Setup installer EXE from $Ref ($commit) ..." -ForegroundColor Cyan
     $installerDir = Join-Path $stageApp "rust\installer"
     $env:CARGO_TARGET_DIR = Join-Path $cargoTargetBase "installer"
-    $env:HEARSHAPE_EMBED_ZIP = $universalZip
+    $env:HEARSHAPE_EMBED_ZIP = $installerPayloadZip
     Push-Location $installerDir
     try {
         cargo build --release
@@ -443,12 +474,12 @@ Verify SHA-256 checksums before running.
 
     Write-Host "[6/6] Verifying artifacts ..." -ForegroundColor Cyan
     $lSize = [Math]::Round((Get-Item $launcherDist).Length / 1KB, 1)
-    $zSize = [Math]::Round((Get-Item $universalZip).Length / 1KB, 1)
+    $zSize = [Math]::Round((Get-Item $portableZip).Length / 1KB, 1)
     $iSize = [Math]::Round((Get-Item $installerDist).Length / 1KB, 1)
 
     Write-Host "Build complete (ref $Ref @ $commit):" -ForegroundColor Green
     Write-Host "  Launcher EXE:  $launcherDist ($lSize KB) SHA-256: $launcherHash"
-    Write-Host "  Universal ZIP: $universalZip ($zSize KB) SHA-256: $zipHash"
+    Write-Host "  Portable ZIP:  $portableZip ($zSize KB) SHA-256: $zipHash"
     Write-Host "  Installer EXE: $installerDist ($iSize KB) SHA-256: $installerHash"
     if ($extraBinaries.Count -gt 0) {
         Write-Host "  Extra arch binaries: $($extraBinaries -join ', ')"

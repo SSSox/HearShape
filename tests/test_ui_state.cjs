@@ -63,7 +63,7 @@ return { noteSignalFrame, heardRecently };`)();
 });
 
 test('every new interface string exists in each language and only Russian uses Cyrillic', () => {
-  const keys = Object.keys(i18n.DICT.ru).filter((key) => /^(main\.empty|search|overlay\.standalone|orb\.preview|wizard\.start_now)\./.test(key));
+  const keys = Object.keys(i18n.DICT.ru).filter((key) => /^(main\.empty|search|overlay\.standalone|orb\.preview)\.|^wizard\./.test(key));
   assert.ok(keys.length >= 18);
   for (const lang of i18n.LOCALES) {
     for (const key of keys) {
