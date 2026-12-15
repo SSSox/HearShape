@@ -23,6 +23,7 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
 
 $repoRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
+. (Join-Path $repoRoot "build_zip.ps1")
 
 # The version comes from the VERSION file of the ref being packaged.
 if (-not $Version) {
@@ -290,7 +291,7 @@ $installerPayloadZip = Join-Path $stageRoot "installer_payload.zip"
 # Release files that people do not need to run HearShape: build scripts, contributor docs, the site and the sources of the EXEs.
 # start.bat is left out too: HearShape.exe is the one way to start a packaged HearShape.
 $devOnlyNames = @(
-    "build_exe_and_installer.ps1", "build_python_runtime.ps1", "build_release_zip.ps1",
+    "build_exe_and_installer.ps1", "build_python_runtime.ps1", "build_release_zip.ps1", "build_zip.ps1",
     "CONTRIBUTING.md", "CODE_OF_CONDUCT.md", "docs", "rust", "start.bat"
 )
 New-Item -ItemType Directory -Path $stageRoot -Force | Out-Null
@@ -419,8 +420,8 @@ Verify SHA-256 checksums before running.
     }
     Copy-Item -Force $launcherDist (Join-Path $portableTop "HearShape.exe")
     Copy-Item -Force $launcherDist (Join-Path $flatTop "HearShape.exe")
-    [System.IO.Compression.ZipFile]::CreateFromDirectory($portableTop, $portableZip, [System.IO.Compression.CompressionLevel]::Optimal, $true)
-    [System.IO.Compression.ZipFile]::CreateFromDirectory($flatTop, $installerPayloadZip, [System.IO.Compression.CompressionLevel]::Optimal, $true)
+    New-ZipFromDirectory -SourceDir $portableTop -ZipPath $portableZip
+    New-ZipFromDirectory -SourceDir $flatTop -ZipPath $installerPayloadZip
 
     $appFiles = @("native/hearshape_native.dll", "app.py", "requirements-lock.txt", "VERSION", "legacy_names.py", "static/i18n-phrases.js", "static/hearshape-icon.png", "LICENSE", "THIRD_PARTY_NOTICES.md")
     if (-not $SkipPythonRuntime) { $appFiles += "python/python.exe" }

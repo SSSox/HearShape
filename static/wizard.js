@@ -30,6 +30,7 @@
       this.saving = false;
       this.libraryNote = '';
       this.libraryPickerMissing = false;
+      this.libraryTyped = '';
       this.draft = {
         app_lang: i18n() ? i18n().getLang() : 'ru',
         device: 'default',
@@ -41,6 +42,9 @@
         library_dir: '',
       };
       this.modeChosen = false;
+      // Profile and FPS come from the server; until they do, a re-run must not overwrite them.
+      this.visualKnown = false;
+      this.widgetKnown = false;
       this.devices = [];
       this.diag = null;
       this.snapshot = null;
@@ -72,9 +76,11 @@
             // A fresh install reports the stock 120; the first run settles on 60 to spare weaker machines.
             const fps = Number(visualCfg.visual.fps || 60);
             this.draft.fps = snap.setup_completed === false && fps === 120 ? 60 : fps;
+            this.visualKnown = true;
           }
           if (visualCfg?.widget) {
             this.draft.widget_fps = Number(visualCfg.widget.fps || 30);
+            this.widgetKnown = true;
           }
         }
         if (snap.setup_completed === false && !this.autoOpened && !this.isOpen) {
@@ -217,6 +223,7 @@
       this.saving = false;
       this.libraryNote = '';
       this.libraryPickerMissing = false;
+      this.libraryTyped = '';
       this.initialDevice = this.snapshot?.device || this.draft.device || 'default';
       this.previewDeviceChanged = false;
       this.deviceSwitchError = '';
@@ -299,11 +306,12 @@
         privacy_mode: Boolean(this.draft.privacy_mode || this.snapshot?.privacy_forced_by_env),
       };
 
-      // Use partial patches so custom palette, particle layers, and widget dimensions are NEVER erased!
-      const visPayload = {
-        visual_patch: { profile: this.draft.profile, fps: Number(this.draft.fps || 60) },
-        widget_patch: { fps: Number(this.draft.widget_fps || 30) },
-      };
+      // Partial patches keep palette, particle layers and widget size. The first run settles on the defaults;
+      // a re-run sends only what it read from the server (an empty body would reset everything).
+      const firstRun = this.snapshot?.setup_completed !== true;
+      const visPayload = {};
+      if (firstRun || this.visualKnown) visPayload.visual_patch = { profile: this.draft.profile, fps: Number(this.draft.fps || 60) };
+      if (firstRun || this.widgetKnown) visPayload.widget_patch = { fps: Number(this.draft.widget_fps || 30) };
 
       const failures = [];
       let cfgData = null;
@@ -324,7 +332,7 @@
         failures.push(this.t('wizard.save_error_config', { detail: 'network error' }));
       }
 
-      try {
+      if (Object.keys(visPayload).length) try {
         const visRes = await fetch('/api/visual', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -443,7 +451,7 @@
               <div class="wiz-row">
                 <button type="button" class="ctrl-btn" id="wizLibraryPickBtn">${escHtml(this.t('wizard.step5.library_pick'))}</button>
                 ${this.libraryPickerMissing ? `
-                  <input type="text" id="wizLibraryInput" class="keys-input wiz-lib-input" value="${escHtml(this.draft.library_dir || '')}" placeholder="C:\\Music" aria-label="${escHtml(this.t('wizard.step5.library_pick'))}">
+                  <input type="text" id="wizLibraryInput" class="keys-input wiz-lib-input" value="${escHtml(this.libraryTyped || this.draft.library_dir || '')}" placeholder="C:\\Music" aria-label="${escHtml(this.t('wizard.step5.library_pick'))}">
                   <button type="button" class="ctrl-btn" id="wizLibraryScanBtn">${escHtml(this.t('wizard.step5.library_index_btn'))}</button>` : ''}
               </div>
               <small id="wizLibStatus" class="wiz-hint" role="status" aria-live="polite">${escHtml(status)}</small>
@@ -560,7 +568,7 @@
     async triggerLibraryIndex(path) {
       const clean = String(path || '').trim();
       if (!clean) return;
-      this.draft.library_dir = clean;
+      this.libraryTyped = clean;
       this.setLibraryNote(this.t('wizard.step5.library_indexing'));
       try {
         const res = await fetch('/api/library/index', {
@@ -569,6 +577,7 @@
           body: JSON.stringify({ path: clean }),
         });
         const data = await res.json().catch(() => ({}));
+        if (res.ok) this.draft.library_dir = clean;
         this.libraryNote = res.ok ? this.t('wizard.library_added', { path: clean }) : (data.message || `HTTP ${res.status}`);
       } catch (_) {
         this.libraryNote = this.t('wizard.library_failed');

@@ -18,6 +18,7 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
 
 $repoRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
+. (Join-Path $repoRoot "build_zip.ps1")
 
 # The version comes from the VERSION file of the ref being packaged.
 if (-not $Version) {
@@ -236,12 +237,7 @@ try {
         }
     }
 
-    [System.IO.Compression.ZipFile]::CreateFromDirectory(
-        $stageApp,
-        $zipPath,
-        [System.IO.Compression.CompressionLevel]::Optimal,
-        $true
-    )
+    New-ZipFromDirectory -SourceDir $stageApp -ZipPath $zipPath
 
     Write-Host "[3/4] Verifying archive contents ..."
     $archive = [System.IO.Compression.ZipFile]::OpenRead($zipPath)

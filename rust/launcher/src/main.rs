@@ -332,14 +332,42 @@ fn keep_in_folder(lang: Lang) -> &'static str {
     }
 }
 
+/// canonicalize adds the \\?\ prefix and fails for a path that is gone; Windows paths ignore case.
+fn plain_path(p: &Path) -> PathBuf {
+    let full = fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf());
+    let text = full.to_string_lossy().to_lowercase();
+    PathBuf::from(text.strip_prefix(r"\\?\").unwrap_or(&text))
+}
+
 fn started_from_temp_copy(exe: &Path) -> bool {
-    // canonicalize adds the \\?\ prefix and fails for a path that is gone; Windows paths ignore case.
-    let plain = |p: &Path| {
-        let full = fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf());
-        let text = full.to_string_lossy().to_lowercase();
-        PathBuf::from(text.strip_prefix(r"\\?\").unwrap_or(&text))
+    plain_path(exe).starts_with(plain_path(&env::temp_dir()))
+}
+
+/// Explorer (`Temp1_name.zip`), 7-Zip (`7zO...`) and WinRAR (`Rar$EX...`) unpack an archive into %TEMP%
+/// to run a file from it. HearShape can start from there, but whatever it saves is lost with the temp folder.
+fn in_archive_preview(exe: &Path) -> bool {
+    let exe = plain_path(exe);
+    let Ok(inside_temp) = exe.strip_prefix(plain_path(&env::temp_dir())) else {
+        return false;
     };
-    plain(exe).starts_with(plain(&env::temp_dir()))
+    inside_temp.components().any(|part| {
+        let name = part.as_os_str().to_string_lossy().to_lowercase();
+        let explorer = name
+            .strip_prefix("temp")
+            .and_then(|rest| rest.split_once('_'))
+            .is_some_and(|(digits, _)| !digits.is_empty() && digits.chars().all(|c| c.is_ascii_digit()));
+        explorer || name.starts_with("7zo") || name.starts_with("rar$")
+    })
+}
+
+fn close_prompt(lang: Lang) -> &'static str {
+    match lang {
+        Lang::En => "Press Enter to close...",
+        Lang::Ru => "Нажмите Enter, чтобы закрыть окно...",
+        Lang::Ko => "Enter 키를 누르면 창이 닫힙니다...",
+        Lang::Ja => "Enter キーを押すとウィンドウを閉じます...",
+        Lang::Zh => "按 Enter 键关闭窗口...",
+    }
 }
 
 #[cfg(windows)]
@@ -361,7 +389,7 @@ fn set_window_title(_title: &str) {}
 /// Started by double-click, the console would close before an error can be read.
 fn fail(code: u8) -> ExitCode {
     if io::stdin().is_terminal() && io::stdout().is_terminal() {
-        print!("Press Enter to close...");
+        print!("{}", close_prompt(ui_lang()));
         let _ = io::stdout().flush();
         let _ = io::stdin().read_line(&mut String::new());
     }
@@ -437,8 +465,12 @@ fn main() -> ExitCode {
     }
 
     let lang = ui_lang();
+    let exe = env::current_exe().unwrap_or_default();
+    if in_archive_preview(&exe) {
+        eprintln!("[HearShape] {}", extract_first(lang));
+        return fail(2);
+    }
     if !app_py.is_file() {
-        let exe = env::current_exe().unwrap_or_default();
         let advice = if started_from_temp_copy(&exe) { extract_first(lang) } else { keep_in_folder(lang) };
         eprintln!("[HearShape] {advice}");
         eprintln!("[HearShape] app.py was not found next to {}.", exe.display());
@@ -579,6 +611,26 @@ mod tests {
         let zip_preview = env::temp_dir().join("Temp1_HearShape-v1-portable.zip").join("HearShape-v1").join("HearShape.exe");
         assert!(started_from_temp_copy(&zip_preview));
         assert!(!started_from_temp_copy(Path::new(r"C:\Users\someone\Downloads\HearShape-v1\HearShape.exe")));
+    }
+
+    #[test]
+    fn an_archive_tool_unpacking_into_temp_is_recognised_even_with_the_app_beside_it() {
+        let tmp = env::temp_dir();
+        for preview in ["Temp1_HearShape-v1-portable.zip", "Temp12_x.zip", "7zO8C3A1B2F", "Rar$EXa1234.5678"] {
+            let exe = tmp.join(preview).join("HearShape-v1").join("HearShape.exe");
+            assert!(in_archive_preview(&exe), "{preview}");
+        }
+        // A folder of one's own under %TEMP% (a test build, an unpacked copy) is not an archive preview.
+        assert!(!in_archive_preview(&tmp.join("hearshape_build").join("HearShape-v1").join("HearShape.exe")));
+        assert!(!in_archive_preview(Path::new(r"C:\Users\someone\Downloads\Temp1_x.zip\HearShape.exe")));
+    }
+
+    #[test]
+    fn the_close_prompt_speaks_the_same_language_as_the_advice() {
+        assert_eq!(close_prompt(Lang::En), "Press Enter to close...");
+        assert!(close_prompt(Lang::Ru).contains("Enter"));
+        assert_ne!(close_prompt(Lang::Ru), close_prompt(Lang::En));
+        assert_ne!(close_prompt(Lang::Ja), close_prompt(Lang::En));
     }
 
     #[test]

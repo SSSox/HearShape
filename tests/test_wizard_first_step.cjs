@@ -7,7 +7,7 @@ const vm = require('node:vm');
 
 const STATIC = path.join(__dirname, '..', 'static');
 
-function loadWizard({ pickFolder } = {}) {
+function loadWizard({ pickFolder, libraryIndex } = {}) {
   const requests = [];
   const sb = {
     document: {
@@ -34,6 +34,7 @@ function loadWizard({ pickFolder } = {}) {
         ] }) };
       }
       if (url === '/api/library/pick-folder' && pickFolder) return pickFolder();
+      if (url === '/api/library/index' && libraryIndex) return libraryIndex();
       return { ok: true, status: 200, json: async () => body || {} };
     },
     Math, Number, Object, Array, String, Boolean, JSON, Map, Set, Promise,
@@ -141,4 +142,32 @@ test('without a system folder dialog the local step offers a path field', async 
   await pickHandler();
   assert.match(html(wiz), /id="wizLibraryInput"/);
   assert.match(html(wiz), /Enter the path manually/);
+});
+
+test('a folder the server refused leaves the music warning in place', async () => {
+  const { wiz } = loadWizard({ libraryIndex: () => ({ ok: false, status: 400, json: async () => ({ message: 'Folder not found' }) }) });
+  wiz.modeChosen = true;
+  wiz.draft.offline_mode = true;
+  await wiz.triggerLibraryIndex('C:/Nope');
+  assert.equal(wiz.draft.library_dir, '');
+  assert.match(html(wiz), /without it this mode recognizes no songs/);
+  assert.match(html(wiz), /Folder not found/);
+});
+
+test('running the wizard again before the visual settings arrive leaves them alone', async () => {
+  const { wiz, requests } = loadWizard();
+  wiz.close({ cancelled: true });
+  wiz.syncFromState({ setup_completed: true, app_lang: 'en', offline_mode: false, device: 'default' }, [], null);
+  wiz.open(1);
+  await wiz.applyAndFinish('open_app');
+  assert.equal(requests.some((r) => r.url === '/api/visual'), false, 'an unknown profile and FPS must not be overwritten with defaults');
+  assert.ok(requests.some((r) => r.body?.setup_completed === true));
+});
+
+test('the first run still settles the visualizer on its defaults', async () => {
+  const { wiz, requests } = loadWizard();
+  wiz.modeChosen = true;
+  await wiz.applyAndFinish('open_app');
+  const vis = requests.find((r) => r.url === '/api/visual');
+  assert.deepEqual(JSON.parse(JSON.stringify(vis.body.visual_patch)), { profile: 'auto', fps: 60 });
 });

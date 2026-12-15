@@ -60,6 +60,10 @@ fn find_payload_root(staging: &Path) -> PathBuf {
             if p.is_dir() && p.join("app.py").is_file() {
                 return p;
             }
+            // The portable ZIP keeps the app in `app\` beside HearShape.exe.
+            if p.join("app").join("app.py").is_file() {
+                return p.join("app");
+            }
         }
     }
     staging.to_path_buf()
@@ -187,11 +191,26 @@ fn extract_archive(zip_path: &Path, install_dir: &Path) -> Result<(), String> {
         let _ = fs::remove_dir_all(&staging);
         return Err("Failed to extract HearShape archive.".to_string());
     }
-    let payload_root = find_payload_root(&staging);
-    let copy_res = check_writable(&payload_root, install_dir)
-        .and_then(|()| copy_tree_overwrite(&payload_root, install_dir));
+    let copy_res = install_staged(&staging, install_dir);
     let _ = fs::remove_dir_all(&staging);
     copy_res
+}
+
+/// Installs flat (app.py beside HearShape.exe), the layout earlier installs and their settings have,
+/// also from the portable ZIP, whose HearShape.exe sits one level above its `app\` folder.
+fn install_staged(staging: &Path, install_dir: &Path) -> Result<(), String> {
+    let payload_root = find_payload_root(staging);
+    let portable_exe = (payload_root.file_name().is_some_and(|n| n == "app") && payload_root.starts_with(staging))
+        .then(|| payload_root.parent().map(|top| top.join("HearShape.exe")))
+        .flatten()
+        .filter(|exe| exe.is_file() && !payload_root.join("HearShape.exe").is_file());
+    check_writable(&payload_root, install_dir)?;
+    // First, so that a running (locked) HearShape.exe stops the install before any app file changes.
+    if let Some(exe) = portable_exe {
+        fs::copy(&exe, install_dir.join("HearShape.exe"))
+            .map_err(|e| format!("HearShape.exe is in use, close HearShape and run the installer again: {e}"))?;
+    }
+    copy_tree_overwrite(&payload_root, install_dir)
 }
 
 fn write_uninstaller(install_dir: &Path) -> Result<PathBuf, String> {
@@ -449,6 +468,29 @@ mod tests {
         }
         assert_eq!(clean_path(r"C:\Bob's"), PathBuf::from(r"C:\Bob's"));
         assert!(clean_path("\"\"\n").as_os_str().is_empty());
+    }
+
+    #[test]
+    fn the_portable_zip_installs_flat_over_an_older_install() {
+        let base = make_temp_dir("portable");
+        let staging = base.join("staged");
+        let top = staging.join("HearShape-v2");
+        let install = base.join("install");
+        fs::create_dir_all(top.join("app").join("static")).unwrap();
+        fs::write(top.join("HearShape.exe"), "NEW_EXE").unwrap();
+        fs::write(top.join("app").join("app.py"), "NEW_APP").unwrap();
+        fs::write(top.join("app").join("static").join("app.js"), "NEW_JS").unwrap();
+        fs::create_dir_all(&install).unwrap();
+        fs::write(install.join("app.py"), "OLD_APP").unwrap();
+        fs::write(install.join("HearShape.exe"), "OLD_EXE").unwrap();
+
+        install_staged(&staging, &install).unwrap();
+
+        assert_eq!(fs::read_to_string(install.join("app.py")).unwrap(), "NEW_APP", "the launcher starts app.py beside it first");
+        assert_eq!(fs::read_to_string(install.join("HearShape.exe")).unwrap(), "NEW_EXE");
+        assert_eq!(fs::read_to_string(install.join("static").join("app.js")).unwrap(), "NEW_JS");
+        assert!(!install.join("app").exists() && !install.join("HearShape-v2").exists(), "no nested copy of the app");
+        let _ = fs::remove_dir_all(&base);
     }
 
     #[test]
