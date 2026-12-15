@@ -56,7 +56,7 @@ HearShape listens to what your computer is playing and names the track, includin
 
 HearShape runs on Windows 10 and 11 (x64). The installer and the portable ZIP carry their own Python with every required package, so there is nothing else to install.
 
-1. Download `HearShape-v0.2.1-Setup.exe` from the [latest release](https://github.com/SSSox/HearShape/releases/latest).
+1. Download `HearShape-v0.2.2-Setup.exe` from the [latest release](https://github.com/SSSox/HearShape/releases/latest).
 2. Compare the file's SHA-256 with the `.sha256` file next to it.
 3. Run the installer. The binaries are signed with a self-signed certificate, so Windows SmartScreen shows an unknown publisher warning: choose **More info → Run anyway** after checking the checksum.
 4. Start HearShape. The setup wizard opens at `http://127.0.0.1:8000`. No internet is needed for this.
@@ -317,7 +317,7 @@ powershell -ExecutionPolicy Bypass -File .\build_release_zip.ps1
 powershell -ExecutionPolicy Bypass -File .\build_exe_and_installer.ps1
 ```
 
-`build_exe_and_installer.ps1` writes `dist/HearShape.exe`, `dist/HearShape-v0.2.1-portable.zip` and `dist/HearShape-v0.2.1-Setup.exe` with SHA-256 checksums. It signs them with a local self-signed certificate (`CN=HearShape Self-Signed (SSSox)`) and exports only the public `.cer`. Before packing, it calls `build_python_runtime.ps1`, which downloads the official embeddable Python, checks its SHA-256 and installs `requirements-lock.txt` with hashes into the `python` folder of the ZIP and the installer.
+`build_exe_and_installer.ps1` writes `dist/HearShape.exe`, `dist/HearShape-v0.2.2-portable.zip` and `dist/HearShape-v0.2.2-Setup.exe` with SHA-256 checksums. It signs them with a local self-signed certificate (`CN=HearShape Self-Signed (SSSox)`) and exports only the public `.cer`. Before packing, it calls `build_python_runtime.ps1`, which downloads the official embeddable Python, checks its SHA-256 and installs `requirements-lock.txt` with hashes into the `python` folder of the ZIP and the installer.
 
 The version number lives in the `VERSION` file. The build scripts, launcher and installer read it, and `tests/test_version.py` checks the documents against it.
 

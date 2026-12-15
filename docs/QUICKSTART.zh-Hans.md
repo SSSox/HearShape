@@ -3,7 +3,7 @@
 > **完整文档：** [English (README.md)](../README.md) · [Русский (README.ru.md)](../README.ru.md)
 
 ## 1. 安装与启动
-- **安装程序：** 运行 `HearShape-v0.2.1-Setup.exe`（采用自签名证书，并附带 `.sha256` 校验文件）。
+- **安装程序：** 运行 `HearShape-v0.2.2-Setup.exe`（采用自签名证书，并附带 `.sha256` 校验文件）。
 - **便携 ZIP：** 下载文件名以 `-portable.zip` 结尾的文件，右键选择 **全部解压缩**，然后在解压出的文件夹中运行 `HearShape.exe`。无法直接在压缩包内运行。请让 `HearShape.exe` 留在 `app` 文件夹旁边；如需桌面图标，请创建快捷方式。
 - **无需另外安装 Python：** 安装程序和便携 ZIP 已自带 Python 及全部依赖包，首次启动不需要联网。只有从源码运行时才需要 Python 3.11 或更高版本。
 - **源码运行：** 双击 `start.bat`，启动后会自动在浏览器打开 `http://127.0.0.1:8000`。

@@ -9,7 +9,7 @@
     3. Installs requirements-lock.txt with --require-hashes, plus pip for optional packages.
     4. Imports the core packages with the new interpreter to prove the runtime is complete.
 .EXAMPLE
-    powershell -ExecutionPolicy Bypass -File .\build_python_runtime.ps1 -AppDir .\dist\stage\HearShape-v0.2.1
+    powershell -ExecutionPolicy Bypass -File .\build_python_runtime.ps1 -AppDir .\dist\stage\HearShape-v0.2.2
 #>
 param(
     [Parameter(Mandatory = $true)][string]$AppDir,

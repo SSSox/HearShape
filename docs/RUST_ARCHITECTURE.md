@@ -109,7 +109,7 @@ powershell -ExecutionPolicy Bypass -File .\rust\build_native.ps1
 # Optional: opt into host-specific CPU instructions for local benchmarking (-C target-cpu=native)
 powershell -ExecutionPolicy Bypass -File .\rust\build_native.ps1 -NativeCpu
 
-# Build self-signed HearShape.exe launcher and HearShape-v0.2.1-Setup.exe installer
+# Build self-signed HearShape.exe launcher and HearShape-v0.2.2-Setup.exe installer
 powershell -ExecutionPolicy Bypass -File .\build_exe_and_installer.ps1
 
 # Run A/B parity suite
