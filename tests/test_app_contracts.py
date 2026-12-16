@@ -399,6 +399,11 @@ class AppContractTests(AppRouteCase):
             (mdir / model_manager.YAMNET_ONNX_NAME).write_bytes(b"X" * 1_100_000)
             (mdir / model_manager.YAMNET_CLASS_MAP_NAME).write_bytes(b"Y" * 3_000)
             self.assertFalse(model_manager.has_valid_yamnet(mdir))
+            # An empty or malformed digest in the environment does not switch the check off
+            for bad in ("", "  ", "abc"):
+                with mock.patch.dict(os.environ, {"HEARSHAPE_YAMNET_ONNX_SHA256": bad, "HEARSHAPE_YAMNET_CLASS_MAP_SHA256": bad}):
+                    self.assertFalse(model_manager.has_valid_yamnet(mdir))
+            self.assertFalse(model_manager.verify_file_sha256(mdir / model_manager.YAMNET_ONNX_NAME, ""))
 
             # Offline flag strictly blocks scheduling and download
             self.assertFalse(model_manager.schedule_yamnet_download(mdir, offline=True))

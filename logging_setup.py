@@ -77,7 +77,10 @@ class RingBufferHandler(logging.Handler):
             # getattr alone would also return non-level attributes such as logging.BASIC_FORMAT.
             min_lvl = logging.getLevelNamesMapping().get(level.upper(), logging.DEBUG)
             items = [item for item in items if getattr(logging, item["level"], 0) >= min_lvl]
-        return items[-limit:]
+        items = items[-limit:]
+        if _PRIVACY_MODE:
+            items = [{**item, "message": _scrub_sensitive_text(str(item.get("message", "")))} for item in items]
+        return items
 
     def clear(self) -> None:
         with self._lock:
@@ -234,6 +237,55 @@ def close_session_log() -> None:
 
 def get_logger(name: str) -> logging.Logger:
     return logging.getLogger(f"hearshape.{name}")
+
+
+def _scrub_log_file(path: Path) -> None:
+    try:
+        text = path.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return
+    clean = "\n".join(_scrub_sensitive_text(line) for line in text.split("\n"))
+    if clean == text:
+        return
+    try:
+        # In place, not os.replace: Windows refuses to replace a file the log handler holds open.
+        with path.open("r+", encoding="utf-8", newline="") as fh:
+            fh.write(clean)
+            fh.truncate()
+    except OSError:
+        pass
+
+
+def scrub_recent_logs(*, wait: bool = False) -> None:
+    """Privacy mode is on: forget earlier diagnostic lines and strip addresses from log files.
+
+    The files are rewritten on a background thread unless wait is set: many old logs take seconds.
+    """
+    _RING_HANDLER.clear()
+    if wait:
+        _scrub_log_files()
+    else:
+        threading.Thread(target=_scrub_log_files, name="hearshape-log-scrub", daemon=True).start()
+
+
+def _scrub_log_files() -> None:
+    logger = logging.getLogger("hearshape")
+    file_handlers = [h for h in logger.handlers if isinstance(h, logging.FileHandler)]
+    for handler in file_handlers:
+        handler.acquire()
+    try:
+        for handler in file_handlers:
+            try:
+                handler.flush()
+            except Exception:
+                pass
+        if _LOG_DIR is not None:
+            paths = list(_LOG_DIR.glob("hearshape.log*")) + list((_LOG_DIR / "sessions").glob("hearshape_*.log"))
+            for path in paths:
+                _scrub_log_file(path)
+    finally:
+        for handler in file_handlers:
+            handler.release()
 
 
 def get_recent_logs(limit: int = 120, level: str | None = None) -> list[dict]:

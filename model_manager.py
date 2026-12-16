@@ -4,6 +4,7 @@ import csv
 import hashlib
 import importlib.util
 import os
+import re
 from pathlib import Path
 import shutil
 import subprocess
@@ -140,11 +141,24 @@ def _file_sha256(path: Path) -> str:
     return h.hexdigest().lower()
 
 
+_SHA256_HEX = re.compile(r"[0-9a-f]{64}")
+
+
+def _expected_digest(env_name: str, built_in: str) -> str:
+    """A digest set in the environment replaces the built-in one only if it is a full SHA-256 hex string."""
+    value = os.getenv(env_name, "").strip().lower()
+    if _SHA256_HEX.fullmatch(value):
+        return value
+    if value:
+        log.warning("%s is not a SHA-256 digest; using the built-in one", env_name)
+    return built_in
+
+
 def verify_file_sha256(path: Path, expected_sha256: str) -> bool:
-    """Verify file integrity against an expected SHA-256 hex digest (stat-cached)."""
+    """Verify file integrity against an expected SHA-256 hex digest (stat-cached). No valid digest means not verified."""
     expected = (expected_sha256 or "").strip().lower()
-    if not expected:
-        return True
+    if not _SHA256_HEX.fullmatch(expected):
+        return False
     try:
         st = path.stat()
     except OSError:
@@ -175,8 +189,8 @@ def has_valid_yamnet(model_dir: Path | None = None) -> bool:
             return False
     except OSError:
         return False
-    expected_onnx = os.getenv("HEARSHAPE_YAMNET_ONNX_SHA256", YAMNET_ONNX_SHA256).strip().lower()
-    expected_csv = os.getenv("HEARSHAPE_YAMNET_CLASS_MAP_SHA256", YAMNET_CLASS_MAP_SHA256).strip().lower()
+    expected_onnx = _expected_digest("HEARSHAPE_YAMNET_ONNX_SHA256", YAMNET_ONNX_SHA256)
+    expected_csv = _expected_digest("HEARSHAPE_YAMNET_CLASS_MAP_SHA256", YAMNET_CLASS_MAP_SHA256)
     return verify_file_sha256(onnx_path, expected_onnx) and verify_file_sha256(csv_path, expected_csv)
 
 
@@ -267,8 +281,8 @@ def _download_yamnet_files(model_dir: Path | None, *, offline: bool) -> bool:
     if offline or os.getenv("HEARSHAPE_OFFLINE") == "1":
         return False
     onnx_path, csv_path = yamnet_paths(model_dir)
-    expected_onnx = os.getenv("HEARSHAPE_YAMNET_ONNX_SHA256", YAMNET_ONNX_SHA256).strip().lower()
-    expected_csv = os.getenv("HEARSHAPE_YAMNET_CLASS_MAP_SHA256", YAMNET_CLASS_MAP_SHA256).strip().lower()
+    expected_onnx = _expected_digest("HEARSHAPE_YAMNET_ONNX_SHA256", YAMNET_ONNX_SHA256)
+    expected_csv = _expected_digest("HEARSHAPE_YAMNET_CLASS_MAP_SHA256", YAMNET_CLASS_MAP_SHA256)
     with _DOWNLOAD_LOCK:
         if has_valid_yamnet(model_dir):
             return True

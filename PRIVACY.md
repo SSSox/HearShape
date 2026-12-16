@@ -31,7 +31,7 @@ When **Local-Only Mode is OFF**, HearShape sends short audio fingerprints/clips 
 
 - **Privacy Mode (`Режим приватности`)**:
   - Automatically blocks cloud audio uploads when human speech or voice-call applications (e.g. Discord, Telegram, Zoom, Teams) are detected across live recognition, manual scan, retroactive buffer scan, file uploads, and per-clip melody search.
-  - Redacts external URLs, domains, and window titles from the UI, OBS feed, CSV exports, and logs.
+  - Redacts external URLs, domains, and window titles from the UI, OBS feed, CSV exports, saved history, and logs. Turning it on also removes them from the saved history archive and from log files written before, and clears the in-app diagnostic log.
   - **Limitation**: Automated speech classification (YAMNet ONNX + Acoustic DSP) is a best-effort filter, not a guarantee against all speech leakage (quiet background voices or heavily filtered speech can still be missed).
 - **Local-Only Mode (`Recognize locally only` / `HEARSHAPE_OFFLINE=1`)**:
   - Enforces a **hard block** on all external cloud recognition requests, online metadata/preview queries, automatic YAMNet model downloads, and remote cover-art fetches (both the main UI and OBS `/overlay` strip external `http(s)` cover URLs and serve a strict `img-src 'self' data: blob:` CSP, rendering local placeholders instead).
@@ -44,4 +44,5 @@ When **Local-Only Mode is OFF**, HearShape sends short audio fingerprints/clips 
 
 - Requests minimal Manifest V3 permissions: `tabs` and host permission strictly for `http://127.0.0.1:8000/*`.
 - Has **no** content scripts, reads **no** page DOM or cookies, and contacts **no** remote servers.
-- Reports only the currently audible HTTP(S) tab's browser name, title, and sanitized URL (fragment `#hash` and sensitive query parameters such as `token`, `auth`, `key`, `code`, `session`, `sig` are stripped before transmission to `127.0.0.1:8000/api/browser-tab`).
+- Reports only the currently audible HTTP(S) tab's browser name, title, and sanitized URL (the fragment `#hash` and every query parameter whose name contains `token`, `auth`, `key`, `secret`, `pass`, `session`, `sid`, `sig`, `code`, `cookie`, `jwt`, `credential`, `otp`, `nonce`, `state` or `ticket` are stripped before transmission to `127.0.0.1:8000/api/browser-tab`; HearShape strips the same parameters again on arrival).
+- Before sending, the extension checks that port 8000 answers as HearShape. This keeps reports away from an unrelated program on that port, but it is not authentication: another program on your PC that imitates the answer would receive them.

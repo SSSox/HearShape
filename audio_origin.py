@@ -8,7 +8,7 @@ import subprocess
 import sys
 import threading
 import time
-from urllib.parse import urlparse
+from urllib.parse import parse_qsl, urlencode, urlparse
 
 from logging_setup import get_logger
 
@@ -220,8 +220,21 @@ def is_ignored_process(process_name: str, pid: int = 0, ignore_pids: set[int] | 
     return False
 
 
+# Parameter names that may carry a login, a session or a one-time code. Matched anywhere in the name,
+# so id_token, sessionid and access-token go too; the same list is in browser_extension/background.js.
+SENSITIVE_QUERY_NAME = re.compile(
+    r"token|auth|key|secret|pass|session|sid|sig|code|cookie|jwt|credential|otp|nonce|state|ticket",
+    re.IGNORECASE,
+)
+
+
+def _safe_query(query: str) -> str:
+    pairs = parse_qsl(query, keep_blank_values=True)
+    return urlencode([(name, value) for name, value in pairs if not SENSITIVE_QUERY_NAME.search(name)])
+
+
 def sanitize_browser_url(raw_url: str) -> tuple[str, str]:
-    """Return (domain, clean_url) from a browser address bar string, stripping credentials."""
+    """Return (domain, clean_url) from a browser address bar string, without credentials or secret parameters."""
     text = (raw_url or "").strip()
     if not text or " " in text:
         return "", ""
@@ -249,8 +262,9 @@ def sanitize_browser_url(raw_url: str) -> tuple[str, str]:
         port = None
     netloc = parsed.hostname + (f":{port}" if port else "")
     clean = f"{parsed.scheme}://{netloc}{parsed.path or ''}"
-    if parsed.query:
-        clean += f"?{parsed.query}"
+    query = _safe_query(parsed.query) if parsed.query else ""
+    if query:
+        clean += f"?{query}"
     return host[:120], clean[:512]
 
 

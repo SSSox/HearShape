@@ -40,6 +40,7 @@ from logging_setup import (
     get_recent_logs,
     get_session_id,
     list_recent_session_logs,
+    scrub_recent_logs,
     set_log_privacy_mode,
     setup_logging,
 )
@@ -78,6 +79,7 @@ from session_store import (
     _redact_entry,
     _redact_origin,
     _save_app_prefs,
+    apply_privacy_to_origins,
     drop_captured_audio,
     _snapshot_payload,
     _visual_source_key,
@@ -681,6 +683,10 @@ async def lifespan(app: FastAPI):
         saved_rows = read_history_archive(state.history_archive_path)
         state._archive_unread = saved_rows is None
         state.history = (saved_rows or [])[:200]
+    if state.privacy_mode:
+        # Logs and the archive may hold addresses from a run with privacy mode off.
+        scrub_recent_logs()
+        _persist_history_archive(state)
     state.visual_config_path = cache_dir / "visualizer.json"
     state.desktop_windows = DesktopWindows(cache_dir, HOST, PORT)
     import atexit
@@ -893,7 +899,7 @@ async def lifespan(app: FastAPI):
                     or (cur_orig.get("process") == origin_dict.get("process") and origin_dict.get("url") and not cur_orig.get("url"))
                     or (not cur_orig.get("domain") and origin_dict.get("domain"))
                 ):
-                    state.current["origin"] = dict(origin_dict)
+                    state.current["origin"] = _redact_origin(dict(origin_dict), bool(getattr(state, "privacy_mode", False)))
             publish(state)
         if not stop.is_set():
             loop.call_soon_threadsafe(apply)
@@ -1051,9 +1057,39 @@ class BodyLimitMiddleware:
         await self.app(scope, receive, send)
 
 
+class ApiHeadersMiddleware:
+    """Add no-sniff, no-store and same-origin resource headers to /api/ answers that do not set their own."""
+
+    # The browser extension reads these from its own origin.
+    _EXTENSION_PATHS = ("/api/companion/", "/api/browser-tab")
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        path = scope.get("path", "") if scope["type"] == "http" else ""
+        if not path.startswith("/api/"):
+            await self.app(scope, receive, send)
+            return
+        extra = [(b"x-content-type-options", b"nosniff"), (b"cache-control", b"no-store")]
+        if not path.startswith(self._EXTENSION_PATHS):
+            extra.append((b"cross-origin-resource-policy", b"same-origin"))
+
+        async def send_with_headers(message):
+            if message["type"] == "http.response.start":
+                headers = list(message.get("headers") or [])
+                present = {name.lower() for name, _ in headers}
+                headers += [(name, value) for name, value in extra if name not in present]
+                message = {**message, "headers": headers}
+            await send(message)
+
+        await self.app(scope, receive, send_with_headers)
+
+
 app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
 # Multipart framing adds a little to the largest allowed audio upload.
 app.add_middleware(BodyLimitMiddleware, max_bytes=MAX_UPLOAD_BYTES + 1024 * 1024)
+app.add_middleware(ApiHeadersMiddleware)
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=list(LOCAL_HOSTS), www_redirect=False)
 
 
@@ -1065,6 +1101,8 @@ app.include_router(build_melody_router(max_upload_bytes=MAX_UPLOAD_BYTES))
 
 @app.get("/")
 async def get_page(request: Request):
+    if not is_local_host(request):
+        return JSONResponse({"message": "Forbidden"}, status_code=403)
     sid, ui_token = issue_ui_session(app.state, request)
     page = HTML_PAGE.replace(
         '<meta charset="UTF-8">',
@@ -1164,6 +1202,22 @@ async def _finish_gpu_setup(state) -> None:
         if not check.cancelled() and check.exception() is not None:
             log.warning("Could not try the graphics card: %s", check.exception())
     publish(state)
+
+
+def _apply_privacy_mode(state, enabled: bool) -> None:
+    """Switch privacy mode everywhere and drop private values already held in memory, logs and the archive."""
+    was_private = bool(getattr(state, "privacy_mode", False))
+    state.privacy_mode = bool(enabled)
+    set_log_privacy_mode(state.privacy_mode)
+    recognizer = getattr(state, "recognizer", None)
+    if recognizer is not None:
+        recognizer.set_privacy_mode(state.privacy_mode)
+    if getattr(state, "origin_watcher", None) is not None:
+        state.origin_watcher.set_privacy_mode(state.privacy_mode)
+    apply_privacy_to_origins(state)
+    if state.privacy_mode and not was_private:
+        scrub_recent_logs()
+        _persist_history_archive(state)
 
 
 def _start_gpu_setup(state) -> None:
@@ -1571,12 +1625,7 @@ async def update_config(request: Request):
     offline_forced = bool(getattr(state, "offline_forced_by_env", False))
     if "privacy_mode" in payload:
         desired_priv = bool(payload["privacy_mode"])
-        state.privacy_mode = True if privacy_forced else desired_priv
-        set_log_privacy_mode(state.privacy_mode)
-        if recognizer is not None:
-            recognizer.set_privacy_mode(state.privacy_mode)
-        if getattr(state, "origin_watcher", None) is not None:
-            state.origin_watcher.set_privacy_mode(state.privacy_mode)
+        _apply_privacy_mode(state, True if privacy_forced else desired_priv)
         if not privacy_forced:
             prefs_changed = True
     if "setup_completed" in payload:
@@ -1973,12 +2022,7 @@ async def import_settings_bundle(request: Request):
         if ap.get("ui_mode") in SUPPORTED_UI_MODES:
             state.ui_mode = str(ap["ui_mode"])
         if "privacy_mode" in ap and not getattr(state, "privacy_forced_by_env", False):
-            state.privacy_mode = bool(ap["privacy_mode"])
-            set_log_privacy_mode(state.privacy_mode)
-            if recognizer is not None:
-                recognizer.set_privacy_mode(state.privacy_mode)
-            if getattr(state, "origin_watcher", None) is not None:
-                state.origin_watcher.set_privacy_mode(state.privacy_mode)
+            _apply_privacy_mode(state, bool(ap["privacy_mode"]))
         if "offline_mode" in ap and not getattr(state, "offline_forced_by_env", False):
             # Same floor as at startup: nothing goes online before first-run setup is confirmed.
             state.offline_mode = bool(ap["offline_mode"]) or not getattr(state, "setup_completed", True)

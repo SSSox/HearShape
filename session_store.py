@@ -389,6 +389,25 @@ def _redact_origin(origin: dict | None, privacy_mode: bool) -> dict | None:
     return {**origin, "domain": "", "url": "", "window_title": ""}
 
 
+def apply_privacy_to_origins(state) -> None:
+    """Re-read the live origin under the current privacy setting and strip what is already held in memory."""
+    privacy = bool(getattr(state, "privacy_mode", False))
+    watcher = getattr(state, "origin_watcher", None)
+    origin = watcher.current_origin(privacy_mode=privacy) if watcher is not None else getattr(state, "origin", None)
+    state.origin = _redact_origin(origin, privacy)
+    if privacy and isinstance(getattr(state, "current", None), dict):
+        _strip_private_fields(state.current)
+
+
+def _strip_private_fields(entry: dict) -> None:
+    """Remove page addresses and window titles from an entry in place."""
+    if entry.get("origin"):
+        entry["origin"] = _redact_origin(entry["origin"], True)
+    details = entry.get("details")
+    if isinstance(details, dict) and details.get("origin"):
+        entry["details"] = {**details, "origin": _redact_origin(details["origin"], True)}
+
+
 def _redact_entry(
     entry: dict | None,
     privacy_mode: bool,
@@ -560,13 +579,14 @@ def _attach_scene_context(state, entry: dict) -> None:
     scene_graph = getattr(state, "scene_graph", None)
     if scene_graph is None:
         return
+    privacy = bool(getattr(state, "privacy_mode", False))
     origin_watcher = getattr(state, "origin_watcher", None)
-    sources = origin_watcher.current_sources() if origin_watcher is not None else None
+    sources = origin_watcher.current_sources(privacy_mode=privacy) if origin_watcher is not None else None
     snap = scene_graph.snapshot(
         current_song=entry,
         playback_state="playing",
         origin_sources=sources,
-        privacy_mode=False,
+        privacy_mode=privacy,
     )
     dom = snap.get("dominant") or {}
     ext_mods = dom.get("external_modifications") or []
@@ -736,6 +756,8 @@ def _persist_history_archive(state) -> None:
     if not rows and excluded:
         # User explicitly deleted the archive and no new items have been added since.
         return
+    if getattr(state, "privacy_mode", False):
+        rows = [_redact_entry(row, True) for row in rows]
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
         tmp = path.with_suffix(".json.tmp")
@@ -1186,7 +1208,10 @@ def _record_history(state, entry: dict, *, attach_live_scene: bool = True) -> bo
         if getattr(state, "origin", None) and not entry.get("origin"):
             entry["origin"] = dict(state.origin)
         _attach_scene_context(state, entry)
+    if getattr(state, "privacy_mode", False):
+        _strip_private_fields(entry)
 
+    if attach_live_scene:
         if entry.get("kind") == "ambient" and state.history and state.history[0].get("kind", "music") == "music":
             added = attach_layer(state.history[0], entry)
             if state.current and same_song(state.current, state.history[0]):

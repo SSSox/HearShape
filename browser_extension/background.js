@@ -13,7 +13,9 @@ function detectBrowserName() {
   return "chrome";
 }
 
-const SENSITIVE_PARAMS = /^(token|access_token|auth|key|apikey|api_key|code|session|sid|sig|signature|secret|password|passwd|cookie|jwt)$/i;
+// Matched anywhere in the name, so id_token, sessionid and access-token are dropped too.
+// The same list is in audio_origin.py (SENSITIVE_QUERY_NAME).
+const SENSITIVE_PARAMS = /token|auth|key|secret|pass|session|sid|sig|code|cookie|jwt|credential|otp|nonce|state|ticket/i;
 
 function sanitizeTabUrl(rawUrl) {
   try {
@@ -30,7 +32,8 @@ function sanitizeTabUrl(rawUrl) {
   }
 }
 
-// Port 8000 may belong to another program: tab addresses go only to a server that answers as HearShape.
+// Port 8000 may belong to another program, so tab addresses are not sent when it does not answer as HearShape.
+// This only avoids a wrong port; it does not authenticate the server: any local program can give the same answer.
 const HELLO = "http://127.0.0.1:8000/api/companion/hello";
 let helloOkUntil = 0;
 
